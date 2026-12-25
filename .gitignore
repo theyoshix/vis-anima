@@ -1,0 +1,34 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-bundle/
+releases/
+*.tsbuildinfo
+coverage/
+
+# Tauri / Rust
+apps/studio/src-tauri/target/
+apps/studio/src-tauri/gen/
+
+# Reference material (never committed)
+Reference Code (Gitignore)/
+
+# Your own model files for local testing (never committed)
+models/
+TempModels/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# Claude Code session worktrees
+.claude/worktrees/

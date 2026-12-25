@@ -1,0 +1,35 @@
+{
+  "name": "@vis-anima/react",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "React component for the Vis Anima avatar player.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "vis-anima-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@vis-anima/core": "*",
+    "@vis-anima/player": "*",
+    "@vis-anima/renderer": "*"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

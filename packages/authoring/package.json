@@ -1,0 +1,26 @@
+{
+  "name": "@vis-anima/authoring",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Builds and combines Vis Anima models: PSD import, auto-meshing, texture atlases and model merging.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "vis-anima-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@vis-anima/core": "*",
+    "ag-psd": "^34.2.3",
+    "cdt2d": "^1.0.0"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "@vis-anima/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "MCP server that lets an assistant running elsewhere drive a Vis Anima avatar on a page.",
+  "type": "module",
+  "bin": {
+    "vis-anima-mcp": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "vis-anima-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@vis-anima/bridge": "*",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

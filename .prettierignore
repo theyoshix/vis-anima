@@ -1,0 +1,11 @@
+dist/
+docs/api/
+node_modules/
+apps/studio/src-tauri/target/
+apps/studio/src-tauri/gen/
+Reference Code (Gitignore)/
+models/
+package-lock.json
+.claude/
+TempModels/
+dist-bundle/

@@ -1,0 +1,24 @@
+{
+  "name": "@vis-anima/renderer",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Vis Anima WebGL2 renderer: draws a posed model to a canvas.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "vis-anima-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@vis-anima/core": "*"
+  }
+}

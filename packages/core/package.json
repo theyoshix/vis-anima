@@ -1,0 +1,24 @@
+{
+  "name": "@vis-anima/core",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Vis Anima model data, parameters, keyform interpolation, deformers and physics. No browser dependencies.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "vis-anima-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3"
+  }
+}

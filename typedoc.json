@@ -1,0 +1,20 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "Vis Anima API",
+  "entryPointStrategy": "packages",
+  "entryPoints": ["packages/*"],
+  "out": "docs/api",
+  "plugin": ["typedoc-plugin-markdown"],
+  "outputFileStrategy": "modules",
+  "readme": "none",
+  "excludePrivate": true,
+  "excludeInternal": false,
+  "sort": ["source-order"],
+  "hidePageHeader": true,
+  "hideBreadcrumbs": false,
+  "useCodeBlocks": true,
+  "gitRevision": "main",
+  "packageOptions": { "gitRevision": "main" },
+  "validation": { "notExported": true, "invalidLink": true, "notDocumented": true },
+  "treatValidationWarningsAsErrors": false
+}

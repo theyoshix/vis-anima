@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vis Anima embedding demo</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <vis-anima id="avatar"></vis-anima>
+    <aside>
+      <h1>Vis Anima demo</h1>
+      <p class="hint">
+        Open a <code>.anima</code> file (save one from the Studio), or add <code>?src=URL</code> to
+        the address.
+      </p>
+      <label class="file">Open .anima… <input id="open" type="file" accept=".anima" /></label>
+      <p id="status" role="status">No model loaded.</p>
+      <p id="relay-status" class="hint" hidden></p>
+
+      <h2>Expressions</h2>
+      <div id="expressions" class="buttons"></div>
+      <h2>Gestures and motions</h2>
+      <div id="motions" class="buttons"></div>
+      <h2>State</h2>
+      <div id="states" class="buttons"></div>
+      <h2>Mood</h2>
+      <p class="hint">
+        What an app sets with <code>avatar.mood</code>: a state, or a face with a fitting gesture.
+      </p>
+      <div id="moods" class="buttons"></div>
+
+      <h2>Snapshots</h2>
+      <p class="hint">Still portraits, e.g. one per chat message in the mood it was written in.</p>
+      <div id="snapshots" class="snapshots"></div>
+
+      <h2>Look</h2>
+      <label><input id="follow" type="checkbox" checked /> Follow the mouse</label>
+
+      <h2>Speak</h2>
+      <form id="speak">
+        <input
+          id="speech"
+          value="Hello! [nod] I am your companion. [tilt] Want to [look:away] hear a secret?"
+        />
+        <button>Speak text</button>
+        <button id="stream" type="button">Stream it like an LLM</button>
+      </form>
+      <p id="spoken" class="hint"></p>
+      <label class="file"
+        >Lip-sync to an audio file… <input id="audio-file" type="file" accept="audio/*"
+      /></label>
+      <audio id="audio" controls></audio>
+
+      <h2>Send a command</h2>
+      <form id="command">
+        <textarea id="command-json" rows="3">
+{ "type": "set_expression", "name": "neutral" }</textarea>
+        <button>Send</button>
+      </form>
+      <ol id="log"></ol>
+
+      <h2>Cue instructions for your system prompt</h2>
+      <pre id="cues"></pre>
+      <h2>Tools to give your LLM</h2>
+      <pre id="tools"></pre>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

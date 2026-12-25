@@ -1,0 +1,35 @@
+{
+  "name": "@vis-anima/player",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Embeddable Vis Anima avatar: a <vis-anima> web component plus a plain JavaScript API.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "vis-anima-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./bundle": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist-bundle/vis-anima-player.js"
+    }
+  },
+  "files": [
+    "dist",
+    "dist-bundle"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "bundle": "vite build"
+  },
+  "dependencies": {
+    "@vis-anima/core": "*",
+    "@vis-anima/renderer": "*",
+    "@vis-anima/bridge": "*"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}
