@@ -43,6 +43,20 @@ export interface StudioDocument {
 /** The right-hand panel's tabs. */
 export type StudioTab = 'rig' | 'expressions' | 'motions' | 'physics' | 'preview';
 
+/** What the Studio is being used for; each mode shows its own panels. */
+export type StudioMode = 'build' | 'animate' | 'perform';
+
+/**
+ * The mode a tab belongs to.
+ *
+ * @param tab - The tab.
+ * @returns Its mode.
+ */
+export function modeOf(tab: StudioTab): StudioMode {
+  if (tab === 'rig') return 'build';
+  return tab === 'preview' ? 'perform' : 'animate';
+}
+
 /** An in-progress drag that becomes one undo step. */
 export interface Gesture {
   /** The model when the gesture began. */
@@ -69,6 +83,16 @@ export interface StudioState {
   selectedPoints: number[];
   /** Viewport pan and zoom. */
   view: ViewState;
+  /** Whether the view keeps fitting the model between the panels, until the user pans or zooms. */
+  viewFitted: boolean;
+  /** Objects being pointed at in a list or the viewport, to point out on the canvas. */
+  hovered: readonly Id[];
+  /**
+   * Points and keys: Build shows the structure, keys and points for detailed
+   * rigging, and dragging in the viewport edits shapes. When off, a click in
+   * the viewport picks a whole part of the character.
+   */
+  detail: boolean;
   /** Message for the status bar. */
   status: string;
   /** Whether the status message is an error. */
@@ -175,8 +199,24 @@ export interface StudioActions {
    * Changes the viewport.
    *
    * @param view - Pan and zoom.
+   * @param fitted - Whether this is the fitted view rather than one the user chose.
    */
-  setView(view: ViewState): void;
+  setView(view: ViewState, fitted?: boolean): void;
+  /** Goes back to fitting the model between the panels. */
+  fitView(): void;
+  /**
+   * Points out objects on the canvas.
+   *
+   * @param ids - The objects; none to stop.
+   */
+  setHovered(ids: readonly Id[]): void;
+  /**
+   * Shows or hides points and keys. Hiding them also leaves mesh mode and
+   * clears the point selection.
+   *
+   * @param on - Whether to show them.
+   */
+  setDetail(on: boolean): void;
   /**
    * Shows a message in the status bar.
    *
@@ -291,7 +331,10 @@ export function createStudioStore(): StoreApi<Studio> {
     selection: [],
     selectedPoints: [],
     view: DEFAULT_VIEW,
-    status: 'Open a model to start.',
+    viewFitted: true,
+    hovered: [],
+    detail: false,
+    status: '',
     statusIsError: false,
     gesture: null,
     tab: 'rig',
@@ -315,7 +358,8 @@ export function createStudioStore(): StoreApi<Studio> {
         activeParameter: model.parameters[0]?.id ?? null,
         selection: [],
         selectedPoints: [],
-        view: DEFAULT_VIEW,
+        viewFitted: true,
+        hovered: [],
         gesture: null,
         meshMode: false,
         status: warnings.length
@@ -501,9 +545,37 @@ export function createStudioStore(): StoreApi<Studio> {
      * See {@link StudioActions.setView}.
      *
      * @param view - Pan and zoom.
+     * @param fitted - Whether this is the fitted view.
      */
-    setView(view) {
-      set({ view });
+    setView(view, fitted = false) {
+      set({ view, viewFitted: fitted });
+    },
+
+    /**
+     * See {@link StudioActions.fitView}.
+     */
+    fitView() {
+      set({ viewFitted: true });
+    },
+
+    /**
+     * See {@link StudioActions.setHovered}.
+     *
+     * @param ids - The objects.
+     */
+    setHovered(ids) {
+      const current = get().hovered;
+      if (ids.length !== current.length || ids.some((id, i) => id !== current[i]))
+        set({ hovered: ids });
+    },
+
+    /**
+     * See {@link StudioActions.setDetail}.
+     *
+     * @param on - Whether to show points and keys.
+     */
+    setDetail(on) {
+      set({ detail: on, ...(on ? {} : { meshMode: false, selectedPoints: [] }) });
     },
 
     /**
@@ -589,6 +661,16 @@ export function createStudioStore(): StoreApi<Studio> {
 export function valueLookup(model: Model, values: Record<Id, number>): (id: Id) => number {
   const defaults = new Map(model.parameters.map((p) => [p.id, p.default]));
   return (id) => values[id] ?? defaults.get(id) ?? 0;
+}
+
+/**
+ * Whether the viewport edits points, rather than picking whole parts.
+ *
+ * @param state - Store state.
+ * @returns True in Build with points and keys shown.
+ */
+export function editsPoints(state: Pick<StudioState, 'tab' | 'detail'>): boolean {
+  return state.tab === 'rig' && state.detail;
 }
 
 /** The app's store. */

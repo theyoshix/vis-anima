@@ -1,5 +1,5 @@
 /**
- * The Glue section of the Rig tab: the seams the selected art mesh is glued
+ * The Glue section of points and keys: the seams the selected art mesh is glued
  * along, their strength and meeting point, and gluing it to another mesh.
  *
  * @module

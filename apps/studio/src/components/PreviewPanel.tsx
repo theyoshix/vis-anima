@@ -1,6 +1,6 @@
 /**
- * The Preview tab: the document in the real `<vis-anima>` player, driven by
- * bridge commands the same way an LLM will drive it. Lists the model's own
+ * The Perform panel: the document in the real `<vis-anima>` player, full size
+ * on the stage, driven by bridge commands the same way an LLM will drive it. Lists the model's own
  * expressions, motions, the built-in gestures, conversational states and part
  * switching options, and can follow the mouse (to try physics) and speak text
  * with inline cues (to try lip-sync and cue timing).
@@ -23,9 +23,9 @@ import {
   type DetailedHTMLProps,
   type FormEvent,
   type HTMLAttributes,
-  type PointerEvent,
   type Ref,
 } from 'react';
+import { createPortal } from 'react-dom';
 import type { Framing } from '@vis-anima/core';
 import { PNG_FILTERS, saveBytes } from '../platform.js';
 import { currentModel, studioStore, useStudio } from '../store.js';
@@ -111,12 +111,19 @@ export function lookAtPointer(
   };
 }
 
+/** Props for {@link PreviewPanel}. */
+export interface PreviewPanelProps {
+  /** Where the avatar is shown, or null until the page is ready. */
+  stage: HTMLElement | null;
+}
+
 /**
- * The Preview tab.
+ * The Perform panel.
  *
- * @returns The panel.
+ * @param props - Where to show the avatar.
+ * @returns The panel, with the avatar on the stage.
  */
-export function PreviewPanel() {
+export function PreviewPanel({ stage }: PreviewPanelProps) {
   const avatar = useRef<VisAnimaElement>(null);
   const model = useStudio(currentModel);
   const revision = useStudio((s) => s.doc?.revision ?? 0);
@@ -132,7 +139,7 @@ export function PreviewPanel() {
   const [expression, setExpression] = useState('neutral');
   const [framing, setFraming] = useState<Framing>('portrait');
   const [mood, setMood] = useState('');
-  const lastLook = useRef(0);
+  const view = useStudio((s) => s.view);
 
   // Load the document into the player, and again shortly after each edit.
   useEffect(() => {
@@ -140,17 +147,23 @@ export function PreviewPanel() {
     const el = avatar.current;
     if (!model || !state.doc || !el) return;
     const textures = state.doc.textures;
+    const delay = el.model ? RELOAD_DELAY_MS : 0;
     let cancelled = false;
     const timer = setTimeout(() => {
       Promise.all(textures.map(decodeImage))
         .then((images) => (cancelled ? undefined : el.setModel(model, images)))
         .catch((e: unknown) => setLog((prev) => [`Could not load: ${String(e)}`, ...prev]));
-    }, RELOAD_DELAY_MS);
+    }, delay);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [model, revision]);
+  }, [model, revision, stage]);
+
+  // The avatar stands where the model does in the other modes, and follows pan and zoom.
+  useEffect(() => {
+    if (avatar.current) avatar.current.view = view;
+  }, [view, stage]);
 
   useEffect(() => {
     const el = avatar.current;
@@ -169,7 +182,7 @@ export function PreviewPanel() {
     };
     el.addEventListener('command', onCommand);
     return () => el.removeEventListener('command', onCommand);
-  }, []);
+  }, [stage]);
 
   /**
    * Sends a command to the preview.
@@ -180,16 +193,24 @@ export function PreviewPanel() {
     avatar.current?.send(command);
   };
 
-  /**
-   * Turns the head towards the pointer while following is on.
-   *
-   * @param event - Pointer move over the preview.
-   */
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!follow || event.timeStamp - lastLook.current < 50) return;
-    lastLook.current = event.timeStamp;
-    send(lookAtPointer(event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY));
-  };
+  // Turn the head towards the pointer while following is on.
+  useEffect(() => {
+    if (!follow) return;
+    let last = 0;
+    /**
+     * Looks at the pointer, a few times a second.
+     *
+     * @param event - Pointer move anywhere in the window.
+     */
+    const onMove = (event: PointerEvent) => {
+      const el = avatar.current;
+      if (!el || event.timeStamp - last < 50) return;
+      last = event.timeStamp;
+      el.send(lookAtPointer(el.getBoundingClientRect(), event.clientX, event.clientY));
+    };
+    window.addEventListener('pointermove', onMove);
+    return () => window.removeEventListener('pointermove', onMove);
+  }, [follow]);
 
   /**
    * Speaks the text in the field, acting on any cues in it.
@@ -223,9 +244,8 @@ export function PreviewPanel() {
 
   return (
     <div className="inspector">
-      <div className="preview" onPointerMove={onPointerMove}>
-        <vis-anima ref={avatar} />
-      </div>
+      {stage && createPortal(<vis-anima ref={avatar} className="stage__avatar" />, stage)}
+      <h2 className="pane__title">Try it out</h2>
       <div className="buttons">
         <label className="field field--inline">
           <input
@@ -240,7 +260,7 @@ export function PreviewPanel() {
         </label>
         <label
           className="field field--inline"
-          title="Move the mouse over the preview; good for trying physics"
+          title="The head turns towards the mouse; good for trying physics"
         >
           <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
           <span>Follow the mouse</span>
@@ -332,9 +352,7 @@ export function PreviewPanel() {
 
       <h2>Motions</h2>
       <div className="buttons">
-        {motions.length === 0 && (
-          <span className="hint">None yet; add them in the Motions tab.</span>
-        )}
+        {motions.length === 0 && <span className="hint">None yet; add them in Animate.</span>}
         {motions.map((m) => (
           <button
             key={`${m.group}:${m.name}`}

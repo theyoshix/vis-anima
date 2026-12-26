@@ -5,7 +5,7 @@
  * @module
  */
 import type { Id, Model, ParameterDef } from '@vis-anima/core';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { keyIndexOf } from '../editing/grid.js';
 import { addObjectKey, findObject, objectKeys, removeObjectKey } from '../editing/objects.js';
 import {
@@ -18,64 +18,122 @@ import {
   renameParameter,
   updateParameter,
 } from '../editing/parameters.js';
-import { currentModel, studioStore, useStudio } from '../store.js';
+import { parametersMoving } from '../editing/parts.js';
+import { currentModel, editsPoints, studioStore, useStudio } from '../store.js';
 import { formatNumber, NumberField, TextField } from './fields.js';
+
+/** Props for {@link ParametersPanel}. */
+export interface ParametersPanelProps {
+  /** Show only the parameters that move these objects. All of them when empty or omitted. */
+  ids?: readonly Id[];
+}
 
 /**
  * The parameters panel.
  *
+ * @param props - What to show the parameters of.
  * @returns The panel.
  */
-export function ParametersPanel() {
+export function ParametersPanel({ ids = [] }: ParametersPanelProps) {
   const model = useStudio(currentModel);
   const values = useStudio((s) => s.values);
   const active = useStudio((s) => s.activeParameter);
   const primary = useStudio((s) => s.selection[0] ?? null);
+  const detail = useStudio(editsPoints);
   if (!model) return null;
   const s = studioStore.getState();
 
+  /**
+   * Sliders for some parameters, under their group headings.
+   *
+   * @param list - The parameters.
+   * @returns The sliders.
+   */
+  const grouped = (list: ParameterDef[]) =>
+    groupParameters(list).map(([group, members]) =>
+      group === null ? (
+        rows(members)
+      ) : (
+        <details key={group} className="params__group" open>
+          <summary>{groupLabel(group)}</summary>
+          {rows(members)}
+        </details>
+      ),
+    );
+  /**
+   * Sliders for some parameters.
+   *
+   * @param list - The parameters.
+   * @returns One row each.
+   */
+  const rows = (list: ParameterDef[]) =>
+    list.map((p) => (
+      <ParameterRow
+        key={p.id}
+        model={model}
+        def={p}
+        value={values[p.id] ?? p.default}
+        active={detail && p.id === active}
+        detail={detail}
+        primary={primary}
+      />
+    ));
+
+  const moving = ids.length ? parametersMoving(model, ids) : null;
+  const own = model.parameters.filter((p) => moving?.own.includes(p.id));
+  const shared = model.parameters.filter((p) => moving?.shared.includes(p.id));
+  let sliders;
+  if (!moving) sliders = grouped(model.parameters);
+  else if (!own.length) sliders = grouped(shared);
+  else
+    sliders = (
+      <>
+        {rows(own)}
+        {shared.length > 0 && (
+          <details className="params__group">
+            <summary>Moves with the rest of the body</summary>
+            {rows(shared)}
+          </details>
+        )}
+      </>
+    );
+
   return (
     <div className="params">
+      {!model.parameters.length && (
+        <p className="hint">Nothing moves yet. Auto-rig builds the first sliders for you.</p>
+      )}
+      {moving && model.parameters.length > 0 && !own.length && !shared.length && (
+        <p className="hint">No slider moves this yet.</p>
+      )}
+      {sliders}
       <div className="params__tools">
-        <button onClick={() => s.resetValues()} title="Put every parameter back to its default">
-          Reset pose
-        </button>
-        <button
-          onClick={() => {
-            let n = model.parameters.length + 1;
-            while (model.parameters.some((p) => p.id === `Param${n}`)) n++;
-            const id = `Param${n}`;
-            if (
-              s.edit('Add parameter', (m) =>
-                addParameter(m, { id, name: id, min: -1, max: 1, default: 0 }),
-              )
-            )
-              s.setActiveParameter(id);
-          }}
-        >
-          + Parameter
-        </button>
+        {model.parameters.length > 0 && (
+          <button onClick={() => s.resetValues()} title="Put every parameter back to its default">
+            Reset pose
+          </button>
+        )}
+        {detail && (
+          <button
+            onClick={() => {
+              let n = model.parameters.length + 1;
+              while (model.parameters.some((p) => p.id === `Param${n}`)) n++;
+              const id = `Param${n}`;
+              if (
+                s.edit('Add parameter', (m) =>
+                  addParameter(m, { id, name: id, min: -1, max: 1, default: 0 }),
+                )
+              ) {
+                // Nothing is bound to it yet, so it is only in the list of all parameters.
+                s.select([]);
+                s.setActiveParameter(id);
+              }
+            }}
+          >
+            + Parameter
+          </button>
+        )}
       </div>
-      {groupParameters(model.parameters).map(([group, list]) => {
-        const rows = list.map((p) => (
-          <ParameterRow
-            key={p.id}
-            model={model}
-            def={p}
-            value={values[p.id] ?? p.default}
-            active={p.id === active}
-            primary={primary}
-          />
-        ));
-        return group === null ? (
-          rows
-        ) : (
-          <details key={group} className="params__group" open>
-            <summary>{groupLabel(group)}</summary>
-            {rows}
-          </details>
-        );
-      })}
     </div>
   );
 }
@@ -88,8 +146,10 @@ interface ParameterRowProps {
   def: ParameterDef;
   /** Its current value. */
   value: number;
-  /** Whether it is the active parameter. */
+  /** Whether it is the active parameter, shown with its keys and settings. */
   active: boolean;
+  /** Whether to mark where the keys are. */
+  detail: boolean;
   /** The selected object being edited, if any. */
   primary: Id | null;
 }
@@ -100,7 +160,7 @@ interface ParameterRowProps {
  * @param props - The parameter and its state.
  * @returns The row.
  */
-function ParameterRow({ model, def, value, active, primary }: ParameterRowProps) {
+function ParameterRow({ model, def, value, active, detail, primary }: ParameterRowProps) {
   const [editing, setEditing] = useState(false);
   const s = studioStore.getState();
   const object = primary ? findObject(model, primary) : undefined;
@@ -136,24 +196,27 @@ function ParameterRow({ model, def, value, active, primary }: ParameterRowProps)
             max={def.max}
             step={span / 600}
             value={value}
+            style={{ '--fill': `${((value - def.min) / span) * 100}%` } as CSSProperties}
             onChange={(e) => s.setValue(def.id, snap(Number(e.target.value), all, span))}
             onDoubleClick={() => s.setValue(def.id, def.default)}
           />
-          <div className="param__ticks">
-            {all.map((k) => (
-              <button
-                key={k}
-                className={`tick${keyIndexOf(own, k) >= 0 ? ' tick--own' : ''}${Math.abs(k - value) < 1e-4 ? ' tick--on' : ''}`}
-                style={{ left: `${((k - def.min) / span) * 100}%` }}
-                title={`Key ${formatNumber(k)}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  s.setActiveParameter(def.id);
-                  s.setValue(def.id, k);
-                }}
-              />
-            ))}
-          </div>
+          {detail && (
+            <div className="param__ticks">
+              {all.map((k) => (
+                <button
+                  key={k}
+                  className={`tick${keyIndexOf(own, k) >= 0 ? ' tick--own' : ''}${Math.abs(k - value) < 1e-4 ? ' tick--on' : ''}`}
+                  style={{ left: `${((k - def.min) / span) * 100}%` }}
+                  title={`Key ${formatNumber(k)}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    s.setActiveParameter(def.id);
+                    s.setValue(def.id, k);
+                  }}
+                />
+              ))}
+            </div>
+          )}
         </div>
         <output>{formatNumber(value)}</output>
       </div>

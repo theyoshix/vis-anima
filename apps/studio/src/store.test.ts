@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createWarpDeformer } from './editing/deformers.js';
 import { addObjectKey } from './editing/objects.js';
 import { testModel } from './editing/test-fixtures.js';
-import { createStudioStore, currentModel, isDirty } from './store.js';
+import { createStudioStore, currentModel, editsPoints, isDirty } from './store.js';
 
 function openStore() {
   const store = createStudioStore();
@@ -64,5 +64,31 @@ describe('studio store', () => {
     store.getState().edit('Key', (m) => addObjectKey(m, 'Face', 'ParamAngleX', 0));
     store.getState().markSaved();
     expect(isDirty(store.getState())).toBe(false);
+  });
+
+  it('hides points and keys, leaving mesh mode and the point selection', () => {
+    const store = openStore();
+    const s = store.getState();
+    expect(editsPoints(store.getState())).toBe(false);
+    s.setDetail(true);
+    s.select(['Face']);
+    s.setMeshMode(true);
+    s.setSelectedPoints([1]);
+    expect(editsPoints(store.getState())).toBe(true);
+    s.setTab('motions');
+    expect(editsPoints(store.getState())).toBe(false);
+    s.setDetail(false);
+    expect(store.getState()).toMatchObject({ detail: false, meshMode: false, selectedPoints: [] });
+  });
+
+  it('stops fitting the view once the user moves it, until asked again', () => {
+    const store = openStore();
+    const s = store.getState();
+    s.setView({ zoom: 2, panX: 0, panY: 0 }, true);
+    expect(store.getState().viewFitted).toBe(true);
+    s.setView({ zoom: 3, panX: 0, panY: 0 });
+    expect(store.getState().viewFitted).toBe(false);
+    s.fitView();
+    expect(store.getState().viewFitted).toBe(true);
   });
 });

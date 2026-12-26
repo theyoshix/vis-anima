@@ -1,5 +1,5 @@
 /**
- * The Clipping section of the Rig tab: which meshes clip the selected art
+ * The Clipping section of points and keys: which meshes clip the selected art
  * mesh, whether it is drawn inside or outside them, and which meshes it
  * clips in turn.
  *

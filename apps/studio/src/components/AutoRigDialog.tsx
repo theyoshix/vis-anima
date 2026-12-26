@@ -77,8 +77,8 @@ export function AutoRigDialog({ onClose }: AutoRigDialogProps) {
     s.setRigWarnings(warnings);
     s.setStatus(
       warnings.length
-        ? `Auto-rigged, with ${warnings.length} note(s) in the Rig tab. Try the parameters, then refine any key.`
-        : 'Auto-rigged. Try the parameters, then refine any key.',
+        ? `Auto-rigged, with ${warnings.length} note(s), listed in Build. Try the sliders, then refine any key.`
+        : 'Auto-rigged. Try the sliders, then refine any key.',
     );
     onClose();
   };
@@ -97,7 +97,8 @@ export function AutoRigDialog({ onClose }: AutoRigDialogProps) {
           <label
             key={m.id}
             className="rig-roles__row"
-            onMouseEnter={() => studioStore.getState().select([m.id])}
+            onMouseEnter={() => studioStore.getState().setHovered([m.id])}
+            onMouseLeave={() => studioStore.getState().setHovered([])}
           >
             <span className="rig-roles__name" title={m.id}>
               {m.name}

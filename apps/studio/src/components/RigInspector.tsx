@@ -1,5 +1,5 @@
 /**
- * The Rig tab: details of the selected object, its keyforms, its parent
+ * Points and keys: details of the selected object, its keyforms, its parent
  * deformer, and buttons that create deformers.
  *
  * @module
@@ -51,7 +51,7 @@ function describeForm(model: Model, object: RigObject, index: number): string {
 }
 
 /**
- * The Rig tab.
+ * Points and keys.
  *
  * @returns The panel.
  */
@@ -92,7 +92,7 @@ export function RigInspector() {
       <Section title="Create">
         <p className="hint">
           {movable.length
-            ? `${movable.length} object(s) selected. Shift-click in the viewport or outliner to add more.`
+            ? `${movable.length} object(s) selected. Shift-click in the viewport or structure to add more.`
             : 'Select meshes or deformers, then wrap them in a new deformer.'}
         </p>
         <div className="grid-fields">
@@ -126,7 +126,7 @@ export function RigInspector() {
         <ObjectDetails key={primary.object.id} model={model} object={primary} values={values} />
       ) : (
         <p className="hint">
-          Click a mesh in the viewport or a row in the outliner. Drag vertices, lattice points or
+          Click a mesh in the viewport or a row in the structure. Drag vertices, lattice points or
           the rotation handle to edit the keyform at the current parameter values.
         </p>
       )}

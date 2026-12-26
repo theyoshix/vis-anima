@@ -1,10 +1,17 @@
 /**
- * Root component of Vis Anima Studio: the menu bar, outliner, parameters,
- * viewport, editor tabs, timeline and status bar.
+ * Root component of Vis Anima Studio: the character on a projector in the
+ * middle, the menu above, a panel on each side, and the mode switch below.
  *
  * @module
  */
-import { useEffect, useRef, useState, type ChangeEvent, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { importPsdInBackground } from './authoring-client.js';
 import { ExpressionsEditor } from './components/ExpressionsEditor.js';
 import { AutoRigDialog } from './components/AutoRigDialog.js';
@@ -12,10 +19,12 @@ import { MergeDialog } from './components/MergeDialog.js';
 import { deleteSelectedVertices } from './components/MeshPanel.js';
 import { MotionEditor, Timeline } from './components/MotionEditor.js';
 import { Outliner } from './components/Outliner.js';
+import { PartInspector } from './components/PartInspector.js';
+import { PartsPanel } from './components/PartsPanel.js';
 import { ParametersPanel } from './components/ParametersPanel.js';
 import { PhysicsEditor } from './components/PhysicsEditor.js';
 import { PreviewPanel } from './components/PreviewPanel.js';
-import { RigInspector } from './components/RigInspector.js';
+import { Projector } from './components/Projector.js';
 import { Viewport } from './components/Viewport.js';
 import { loadFromFiles, loadFromUrl, openAnima, type LoadedModel } from './load-model.js';
 import { encodeCurrentDocument } from './document.js';
@@ -27,15 +36,27 @@ import {
   PSD_FILTERS,
   saveBytes,
 } from './platform.js';
-import { isDirty, studioStore, useStudio, type StudioTab } from './store.js';
+import {
+  isDirty,
+  modeOf,
+  studioStore,
+  useStudio,
+  type StudioMode,
+  type StudioTab,
+} from './store.js';
 
-/** The editor tabs, in order. */
-const TABS: readonly (readonly [StudioTab, string])[] = [
-  ['rig', 'Rig'],
-  ['expressions', 'Expressions'],
+/** The modes, in order. */
+const MODES: readonly (readonly [StudioMode, string, string])[] = [
+  ['build', 'Build', 'Shape the character and how each part moves'],
+  ['animate', 'Animate', 'Motions, expressions and physics'],
+  ['perform', 'Perform', 'See the character live, as an app will show it'],
+];
+
+/** The tabs in Animate, in order. */
+const ANIMATE_TABS: readonly (readonly [StudioTab, string])[] = [
   ['motions', 'Motions'],
+  ['expressions', 'Expressions'],
   ['physics', 'Physics'],
-  ['preview', 'Preview'],
 ];
 
 /**
@@ -161,6 +182,37 @@ declare global {
   }
 }
 
+/** Props for {@link Pane}. */
+interface PaneProps {
+  /** Which side of the character it is on. */
+  side: 'left' | 'right';
+  /** Name for assistive technology. */
+  label: string;
+  /** Face the viewer squarely instead of angling in, for dense editors. */
+  flat: boolean;
+  /** Content. */
+  children: ReactNode;
+}
+
+/**
+ * A glass panel beside the character.
+ *
+ * @param props - Side, label and content.
+ * @returns The panel.
+ */
+function Pane({ side, label, flat, children }: PaneProps) {
+  return (
+    <section
+      className={`pane pane--${side}${flat ? ' pane--flat' : ''}`}
+      aria-label={label}
+      data-testid={`pane-${side}`}
+    >
+      <div className="pane__glass" aria-hidden="true" />
+      <div className="pane__content">{children}</div>
+    </section>
+  );
+}
+
 /**
  * The Studio window.
  *
@@ -170,9 +222,16 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [merging, setMerging] = useState(false);
   const [rigging, setRigging] = useState(false);
+  const [structure, setStructure] = useState(false);
+  const [animateTab, setAnimateTab] = useState<StudioTab>('motions');
+  const [stage, setStage] = useState<HTMLElement | null>(null);
+  const space = useRef<HTMLDivElement>(null);
   const doc = useStudio((s) => s.doc);
   const dirty = useStudio(isDirty);
   const tab = useStudio((s) => s.tab);
+  const mode = modeOf(tab);
+  const detail = useStudio((s) => s.detail);
+  const fitted = useStudio((s) => s.viewFitted);
   const status = useStudio((s) => s.status);
   const statusIsError = useStudio((s) => s.statusIsError);
   const canUndo = useStudio((s) => (s.history?.past.length ?? 0) > 0);
@@ -291,12 +350,31 @@ export function App() {
   };
 
   const s = studioStore.getState();
+  /**
+   * Switches mode; Animate opens on the tab last used there.
+   *
+   * @param next - The mode.
+   * @returns Nothing.
+   */
+  const setMode = (next: StudioMode) =>
+    s.setTab(next === 'build' ? 'rig' : next === 'perform' ? 'preview' : animateTab);
+
   return (
-    <div className={`studio${tab === 'motions' ? ' studio--timeline' : ''}`}>
+    <div className="studio" data-mode={mode} data-tab={tab}>
+      <main className="studio__stage">
+        <div className="studio__space" ref={space}>
+          <Projector />
+        </div>
+        <Viewport frame={space} />
+        <div className="studio__avatar" ref={setStage} />
+        {!doc && (
+          <p className="studio__empty">Open a character, or import its art as a layered PSD.</p>
+        )}
+      </main>
       <header className="studio__bar">
-        <strong>Vis Anima Studio</strong>
+        <strong>Vis Anima</strong>
         <label
-          className="button button--primary"
+          className="button"
           title="Open a .anima file (Ctrl+O)"
           onClick={(e) => nativeInstead(e, openNative)}
         >
@@ -332,7 +410,7 @@ export function App() {
           Merge…
         </button>
         <button disabled={!doc} onClick={() => void save()} title="Save as .anima (Ctrl+S)">
-          Save .anima
+          Save
         </button>
         {isDesktop() && (
           <button
@@ -350,65 +428,76 @@ export function App() {
         <button disabled={!canRedo} onClick={() => s.redo()} title={`Redo ${redoLabel} (Ctrl+Y)`}>
           Redo
         </button>
-        <span className="studio__doc">
-          {doc ? `${doc.name}${dirty ? ' •' : ''}` : 'No document'}
-        </span>
+        {doc && !fitted && (
+          <button onClick={() => s.fitView()} title="Show the whole character again">
+            Fit view
+          </button>
+        )}
+        <span className="studio__doc">{doc && `${doc.name}${dirty ? ' (unsaved)' : ''}`}</span>
       </header>
-      <aside className="studio__left">
-        <div className="studio__outliner">
-          <h2>Outliner</h2>
-          <Outliner />
-        </div>
-        <div className="studio__params">
-          <h2>Parameters</h2>
-          <ParametersPanel />
-        </div>
-      </aside>
-      <main className="studio__viewport">
-        <Viewport />
-        {!doc && <p className="studio__empty">Open a .anima file, or import a layered PSD.</p>}
-      </main>
+      {mode !== 'perform' && (
+        <Pane side="left" label={mode === 'build' ? 'Parts' : 'Pose'} flat={mode !== 'build'}>
+          {mode === 'build' && detail && (
+            <nav className="tabs">
+              <button aria-pressed={!structure} onClick={() => setStructure(false)}>
+                Parts
+              </button>
+              <button aria-pressed={structure} onClick={() => setStructure(true)}>
+                Structure
+              </button>
+            </nav>
+          )}
+          {!(mode === 'build' && detail) && (
+            <h2 className="pane__title">{mode === 'build' ? 'Parts' : 'Pose'}</h2>
+          )}
+          {mode === 'animate' ? (
+            <ParametersPanel />
+          ) : detail && structure ? (
+            <Outliner />
+          ) : (
+            <PartsPanel />
+          )}
+        </Pane>
+      )}
+      <Pane
+        side="right"
+        label={MODES.find(([id]) => id === mode)?.[1] ?? ''}
+        flat={mode !== 'build' || detail}
+      >
+        {mode === 'animate' && (
+          <nav className="tabs">
+            {ANIMATE_TABS.map(([id, label]) => (
+              <button
+                key={id}
+                aria-pressed={tab === id}
+                onClick={() => {
+                  setAnimateTab(id);
+                  s.setTab(id);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
+        {tab === 'rig' && <PartInspector />}
+        {tab === 'expressions' && <ExpressionsEditor />}
+        {tab === 'motions' && <MotionEditor />}
+        {tab === 'physics' && <PhysicsEditor />}
+        {tab === 'preview' && <PreviewPanel stage={stage} />}
+      </Pane>
       {tab === 'motions' && (
-        <section className="studio__timeline">
+        <section className="studio__timeline" aria-label="Timeline">
           <Timeline />
         </section>
       )}
-      <aside className="studio__right">
-        <nav className="tabs">
-          {TABS.map(([id, label]) => (
-            <button key={id} className={tab === id ? 'is-active' : ''} onClick={() => s.setTab(id)}>
-              {label}
-            </button>
-          ))}
-        </nav>
-        <div className="studio__tab">
-          {doc && doc.warnings.length > 0 && tab === 'rig' && (
-            <details className="warnings">
-              <summary>{doc.warnings.length} import warning(s)</summary>
-              <ul>
-                {doc.warnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            </details>
-          )}
-          {doc?.rigWarnings && doc.rigWarnings.length > 0 && tab === 'rig' && (
-            <details className="warnings" open>
-              <summary>{doc.rigWarnings.length} auto-rig note(s)</summary>
-              <ul>
-                {doc.rigWarnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            </details>
-          )}
-          {tab === 'rig' && <RigInspector />}
-          {tab === 'expressions' && <ExpressionsEditor />}
-          {tab === 'motions' && <MotionEditor />}
-          {tab === 'physics' && <PhysicsEditor />}
-          {tab === 'preview' && <PreviewPanel />}
-        </div>
-      </aside>
+      <nav className="dock" aria-label="Mode">
+        {MODES.map(([id, label, title]) => (
+          <button key={id} aria-pressed={mode === id} title={title} onClick={() => setMode(id)}>
+            {label}
+          </button>
+        ))}
+      </nav>
       {merging && <MergeDialog onClose={() => setMerging(false)} />}
       {rigging && <AutoRigDialog onClose={() => setRigging(false)} />}
       <footer className={`studio__status${statusIsError ? ' is-error' : ''}`} role="status">

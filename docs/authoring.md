@@ -107,7 +107,7 @@ other meshes on it is the face. Hover a row to see the mesh on the canvas.
 | Ignore                    | Left exactly as it is. Guessed for guides, sketches and backgrounds, by name or because the layer fills the canvas.                                                                                                                                                                                                                                                                      |
 
 Anything worth checking, such as a missing role, is listed as notes at the
-top of the Rig tab after rigging.
+bottom of the Build panel after rigging.
 
 Sides follow the screen: the `L` eye and brow are the ones on the left of the
 canvas. A layer holding both eyes (or both brows, eyelids or hands) as
@@ -228,10 +228,32 @@ without tears); an expression with a standard name that you have changed,
 including its fade times, is kept as it is. The result is only as expressive as the art is layered: a
 face drawn as one layer can turn, but not blink or talk.
 
+## The Studio's modes
+
+The character stands in the middle, with a panel on each side and three
+modes below:
+
+- **Build** lists the character's parts by plain name, whatever the layers
+  are called. Click a part in the list or on the character to see the
+  sliders that move it. Shift-click adds another part. _Needs a layer_ marks
+  eyes or a mouth the art has no separate layer for.
+- **Animate** has motions with their timeline, expressions and physics, with
+  every slider on the left to pose with.
+- **Perform** shows the character live, the way an app embedding it will.
+
+The wheel zooms, and dragging beside the character (or with the right or
+middle button anywhere) pans; _Fit view_ brings the whole character back.
+
+**Points and keys**, under a part's sliders in Build, opens everything
+behind them: meshes, deformers, keys, clipping and glue. While it is shown,
+clicking the character selects single layers, dragging edits their shape,
+and _Structure_ on the left lists every deformer and layer.
+
 ## Refining a rig (Studio)
 
-Select a mesh or deformer, set the parameters onto a key (the Rig tab says
-which key you are editing), and change its shape:
+In Build, open _Points and keys_. Select a mesh or deformer, set the
+parameters onto a key (_Keyform_ says which key you are editing), and change
+its shape:
 
 - **Points**: drag a vertex or lattice point, or drag a box to select several
   (Shift adds). Dragging any selected point moves them all.
@@ -256,7 +278,7 @@ which key you are editing), and change its shape:
 
 ## Editing a mesh (Studio)
 
-Select an art mesh and press _Edit mesh_ in the Rig tab's _Mesh_ section to
+Select an art mesh and press _Edit mesh_ in the _Mesh_ section of points and keys to
 change its vertices and triangles rather than its shape at a key. The
 picture never moves: edits happen over the art, and every key keeps its
 shape. A vertex that is added or moved takes, in every keyform, the
@@ -286,18 +308,18 @@ the texture's size.
 
 A masked mesh is drawn only where its masks are drawn: an iris inside the
 white of the eye, a blush or a hair shadow on the skin. The auto-rig sets
-the usual ones; the _Clipping_ section of the Rig tab sets any others.
+the usual ones; the _Clipping_ section of points and keys sets any others.
 
 - **Add a mask**: pick a mesh from _Add a mask_, or select the mesh to
-  clip, Shift-click its masks in the viewport or outliner, and press _Clip
+  clip, Shift-click its masks in the viewport or structure, and press _Clip
   to …_. A mesh can have several masks; it shows where any of them is drawn.
 - **Invert**: draw the mesh only outside its masks instead, for example a
   shadow that must not fall on the eye.
 - **Remove**: the × beside a mask. Clicking a mask's name selects it, and
   a mask's own Clipping section lists the meshes it clips.
 
-The selected mesh's masks are outlined in blue in the viewport, and the
-outliner marks clipped meshes with ✂ (hover it to see by what).
+The selected mesh's masks are outlined in yellow in the viewport, and the
+structure marks clipped meshes with ✂ (hover it to see by what).
 
 ## Glue (Studio)
 
@@ -307,7 +329,7 @@ model is posed, each glued pair of vertices is pulled toward a meeting
 point between them.
 
 - **Glue two meshes**: select one, Shift-click the other, and press _Glue
-  to …_ in the Rig tab's _Glue_ section. Outline vertices of the two meshes
+  to …_ in the _Glue_ section of points and keys. Outline vertices of the two meshes
   closer than _Within (px)_ in the rest pose are paired, closest first.
   Interior vertices are never paired, so overlapping art is left alone.
 - **Strength**: 1 holds the seam closed; 0.5 closes half the gap; 0 lets it

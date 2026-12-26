@@ -9,7 +9,7 @@ import { mapPoint } from '@vis-anima/authoring';
 import { createPoseEvaluator, type Id, type Model, type PoseEvaluator } from '@vis-anima/core';
 import { decodeImage } from '@vis-anima/player';
 import { createRenderer, type Renderer } from '@vis-anima/renderer';
-import { useEffect, useRef, type PointerEvent, type WheelEvent } from 'react';
+import { useEffect, useRef, type PointerEvent, type RefObject, type WheelEvent } from 'react';
 import { activeFormIndex } from '../editing/grid.js';
 import {
   hitMesh,
@@ -52,11 +52,20 @@ import {
   screenMapping,
   toCanvas,
   toScreen,
+  viewInside,
   zoomAt,
   type ScreenMapping,
 } from '../editing/viewport.js';
 import type { PointerPosition } from './pointer.js';
-import { currentModel, studioStore, useStudio, valueLookup, type Studio } from '../store.js';
+import { partsOf } from '../editing/parts.js';
+import {
+  currentModel,
+  editsPoints,
+  studioStore,
+  useStudio,
+  valueLookup,
+  type Studio,
+} from '../store.js';
 
 /** Pointer distance, in screen pixels, that counts as hitting a point. */
 const HIT_RADIUS_PX = 8;
@@ -66,6 +75,27 @@ const HANDLE_LENGTH_PX = 70;
 const ROTATE_KNOB_PX = 26;
 /** In mesh mode, a click this close to the mesh (in screen pixels) adds a vertex. */
 const ADD_VERTEX_REACH_PX = 60;
+
+/** Colours of the overlay, from the theme in styles.css. */
+const COLORS = {
+  /** Outlines of what is pointed at, and wireframes. */
+  light: '#a4ecff',
+  /** What is being edited. */
+  spark: '#ff9a55',
+  /** Points and handles that are not selected. */
+  point: '#ecfbff',
+  /** The edge around points and the inside of handles. */
+  ground: '#06283a',
+  /** Warp lattices and glue. */
+  warp: '#7df0b2',
+  /** Rotation deformers. */
+  rotation: '#ff9aa5',
+  /** Clipping masks. */
+  mask: '#ffdc7d',
+} as const;
+
+/** Width of the line around a part, in screen pixels. */
+const OUTLINE_PX = 2;
 
 /** A pose evaluator kept for one model. */
 interface CachedEvaluator {
@@ -273,12 +303,38 @@ function notOnKeyMessage(model: Model, object: RigObject): string {
   return `${object.object.name} is between keys. Move the parameters onto a key to edit it (${keys}).`;
 }
 
+/** Two scratch canvases for drawing outlines, kept between frames. */
+interface OutlineCanvases {
+  /** The filled silhouette. */
+  shape: CanvasRenderingContext2D;
+  /** The line around it. */
+  line: CanvasRenderingContext2D;
+}
+
+/**
+ * Makes the scratch canvases for outlines.
+ *
+ * @returns The canvases, or null when 2D drawing is unavailable.
+ */
+function createOutlineCanvases(): OutlineCanvases | null {
+  const shape = document.createElement('canvas').getContext('2d');
+  const line = document.createElement('canvas').getContext('2d');
+  return shape && line ? { shape, line } : null;
+}
+
+/** Props for {@link Viewport}. */
+export interface ViewportProps {
+  /** The space between the panels, which the model is fitted into. */
+  frame: RefObject<HTMLElement | null>;
+}
+
 /**
  * The viewport component.
  *
+ * @param props - Where to fit the model.
  * @returns The viewport.
  */
-export function Viewport() {
+export function Viewport({ frame: space }: ViewportProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<Renderer | null>(null);
@@ -286,6 +342,7 @@ export function Viewport() {
   const loadedRevision = useRef<number | null>(null);
   const rigPose = useRef<CachedRigPose | null>(null);
   const drag = useRef<DragState | null>(null);
+  const outlines = useRef<OutlineCanvases | null>(null);
   const size = useRef({ width: 1, height: 1 });
   const frame = useRef(0);
   const revision = useStudio((s) => s.doc?.revision ?? null);
@@ -318,14 +375,33 @@ export function Viewport() {
     return screenMapping(model.canvas, size.current.width, size.current.height, state.view);
   };
 
+  /** Fits the model into the space between the panels, unless the user has moved the view. */
+  const fit = () => {
+    const state = studioStore.getState();
+    const model = currentModel(state);
+    const outer = wrap.current?.getBoundingClientRect();
+    const inner = space.current?.getBoundingClientRect();
+    if (!model || !outer || !inner || !state.viewFitted) return;
+    const next = viewInside(model.canvas, outer.width, outer.height, {
+      left: inner.left - outer.left,
+      top: inner.top - outer.top,
+      width: inner.width,
+      height: inner.height,
+    });
+    const { zoom, panX, panY } = state.view;
+    if (next.zoom !== zoom || next.panX !== panX || next.panY !== panY) state.setView(next, true);
+  };
+
   /** Draws one frame: the model, then the overlay. */
   const draw = () => {
+    fit();
     frame.current = 0;
     const state = studioStore.getState();
     const model = currentModel(state);
     const r = renderer.current;
     if (!r) return;
-    if (!model || loadedRevision.current !== state.doc?.revision) {
+    // In Perform the live avatar takes the model's place.
+    if (state.tab === 'preview' || !model || loadedRevision.current !== state.doc?.revision) {
       r.clear();
       drawOverlay(null, state);
       return;
@@ -359,7 +435,6 @@ export function Viewport() {
     const pose = getRigPose(state);
     const m = getMapping(state);
     if (!pose || !m) return;
-    const accent = '#a78bfa';
 
     /**
      * Strokes a mesh's triangle edges.
@@ -403,11 +478,11 @@ export function Viewport() {
         const [x, y] = toScreen(m, pts[i] as number, pts[i + 1] as number);
         const w = weights?.[i / 2] ?? 0;
         ctx.fillStyle = selected.has(i / 2)
-          ? '#fbbf24'
+          ? COLORS.spark
           : w > 0
-            ? `rgb(255 ${Math.round(255 - 64 * w)} ${Math.round(255 - 219 * w)})`
-            : '#ffffff';
-        ctx.strokeStyle = '#1f1d27';
+            ? `color-mix(in srgb, ${COLORS.spark} ${Math.round(w * 80)}%, ${COLORS.point})`
+            : COLORS.point;
+        ctx.strokeStyle = COLORS.ground;
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, Math.PI * 2);
         ctx.fill();
@@ -422,8 +497,8 @@ export function Viewport() {
      * @param id - Mesh id.
      */
     const drawGlue = (id: Id) => {
-      ctx.strokeStyle = '#34d399';
-      ctx.fillStyle = '#34d399';
+      ctx.strokeStyle = COLORS.warp;
+      ctx.fillStyle = COLORS.warp;
       ctx.lineWidth = 2;
       for (const glue of model.glue ?? []) {
         if (!glue.meshes.includes(id)) continue;
@@ -448,8 +523,64 @@ export function Viewport() {
       }
     };
 
-    if (state.showWireframes)
-      for (const mesh of model.meshes) wire(mesh.id, 'rgba(255,255,255,0.18)');
+    /**
+     * Draws a line around the joined silhouette of some meshes.
+     *
+     * @param ids - Mesh ids; others are skipped.
+     * @param color - Line colour.
+     */
+    const outline = (ids: readonly Id[], color: string) => {
+      const meshes = model.meshes.filter((x) => ids.includes(x.id));
+      const scratch = (outlines.current ??= createOutlineCanvases());
+      if (!meshes.length || !scratch) return;
+      const { shape, line } = scratch;
+      for (const c of [shape, line]) {
+        c.canvas.width = canvas.width;
+        c.canvas.height = canvas.height;
+      }
+      shape.setTransform(dpr, 0, 0, dpr, 0, 0);
+      shape.fillStyle = color;
+      // Stroked as well, to close the hairline gaps between triangles.
+      shape.strokeStyle = color;
+      shape.beginPath();
+      for (const mesh of meshes) {
+        const pts = pose.meshes.get(mesh.id);
+        if (!pts) continue;
+        for (let t = 0; t + 2 < mesh.indices.length; t += 3) {
+          for (let k = 0; k < 3; k++) {
+            const i = (mesh.indices[t + k] as number) * 2;
+            const [x, y] = toScreen(m, pts[i] as number, pts[i + 1] as number);
+            if (k) shape.lineTo(x, y);
+            else shape.moveTo(x, y);
+          }
+          shape.closePath();
+        }
+      }
+      shape.fill();
+      shape.stroke();
+      const reach = OUTLINE_PX * dpr;
+      for (let k = 0; k < 8; k++) {
+        const angle = (k * Math.PI) / 4;
+        line.drawImage(shape.canvas, Math.cos(angle) * reach, Math.sin(angle) * reach);
+      }
+      line.globalCompositeOperation = 'destination-out';
+      line.drawImage(shape.canvas, 0, 0);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8 * dpr;
+      ctx.drawImage(line.canvas, 0, 0);
+      ctx.restore();
+    };
+
+    if (state.tab === 'rig') {
+      const pointed = state.hovered.filter((id) => !state.selection.includes(id));
+      if (pointed.length) outline(pointed, COLORS.light);
+      if (!state.detail) outline(state.selection, COLORS.spark);
+    }
+    if (state.showWireframes && editsPoints(state))
+      for (const mesh of model.meshes) wire(mesh.id, 'rgb(164 236 255 / 22%)');
+    if (!editsPoints(state)) return;
 
     const selectedPoints = new Set(state.selectedPoints);
     state.selection.forEach((id, i) => {
@@ -458,17 +589,20 @@ export function Viewport() {
       const primary = i === 0;
       if (o.kind === 'mesh') {
         // The primary mesh's masks, in the clipping colour.
-        if (primary) for (const mask of o.object.masks) wire(mask, 'rgba(56,189,248,0.75)');
+        if (primary) for (const mask of o.object.masks) wire(mask, COLORS.mask);
         if (primary) drawGlue(id);
         const editing = primary && state.meshMode;
-        wire(id, editing ? '#fbbf24' : primary ? 'rgba(167,139,250,0.8)' : 'rgba(167,139,250,0.4)');
+        wire(
+          id,
+          editing ? COLORS.spark : primary ? 'rgb(164 236 255 / 80%)' : 'rgb(164 236 255 / 40%)',
+        );
         if (primary)
           dots(pose.meshes.get(id) ?? new Float32Array(), selectedPoints, editing ? 4 : 3);
       } else if (o.kind === 'warp') {
         const pts = pose.lattices.get(id);
         if (!pts) return;
         const { rows, columns } = o.object;
-        ctx.strokeStyle = primary ? '#34d399' : 'rgba(52,211,153,0.5)';
+        ctx.strokeStyle = primary ? COLORS.warp : 'rgb(125 240 178 / 50%)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         for (let r = 0; r <= rows; r++) {
@@ -494,14 +628,14 @@ export function Viewport() {
         if (!h) return;
         const [ox, oy] = toScreen(m, h.origin[0], h.origin[1]);
         const [tx, ty] = toScreen(m, ...rotationHandleTip(h, HANDLE_LENGTH_PX / m.scale));
-        ctx.strokeStyle = primary ? '#f472b6' : 'rgba(244,114,182,0.5)';
+        ctx.strokeStyle = primary ? COLORS.rotation : 'rgb(255 154 165 / 50%)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(ox, oy, 9, 0, Math.PI * 2);
         ctx.moveTo(ox, oy);
         ctx.lineTo(tx, ty);
         ctx.stroke();
-        ctx.fillStyle = '#f472b6';
+        ctx.fillStyle = COLORS.rotation;
         ctx.beginPath();
         ctx.arc(tx, ty, 5, 0, Math.PI * 2);
         ctx.fill();
@@ -514,7 +648,7 @@ export function Viewport() {
       const knob = ROTATE_KNOB_PX / m.scale;
       const [x0, y0] = toScreen(m, sel.box.minX, sel.box.minY);
       const [x1, y1] = toScreen(m, sel.box.maxX, sel.box.maxY);
-      ctx.strokeStyle = '#fbbf24';
+      ctx.strokeStyle = COLORS.spark;
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 3]);
       ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
@@ -528,7 +662,7 @@ export function Viewport() {
       ctx.stroke();
       for (const handle of BOX_HANDLES) {
         const [hx, hy] = toScreen(m, ...handles[handle]);
-        ctx.fillStyle = '#1f1d27';
+        ctx.fillStyle = COLORS.ground;
         ctx.beginPath();
         if (handle === 'rotate') ctx.arc(hx, hy, 5, 0, Math.PI * 2);
         else ctx.rect(hx - 4, hy - 4, 8, 8);
@@ -539,7 +673,7 @@ export function Viewport() {
 
     const d = drag.current;
     if (d?.kind === 'marquee') {
-      ctx.strokeStyle = accent;
+      ctx.strokeStyle = COLORS.light;
       ctx.setLineDash([4, 3]);
       ctx.strokeRect(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0);
       ctx.setLineDash([]);
@@ -570,10 +704,13 @@ export function Viewport() {
       requestDraw();
     });
     observer.observe(wrapEl);
+    const spaceObserver = new ResizeObserver(requestDraw);
+    if (space.current) spaceObserver.observe(space.current);
     const unsubscribe = studioStore.subscribe(requestDraw);
     return () => {
       unsubscribe();
       observer.disconnect();
+      spaceObserver.disconnect();
       cancelAnimationFrame(frame.current);
       frame.current = 0;
       renderer.current?.dispose();
@@ -581,7 +718,8 @@ export function Viewport() {
       glEl.remove();
       loadedRevision.current = null;
     };
-  }, []);
+    // Drawing reads everything it needs from the store.
+  }, [space]);
 
   useEffect(() => {
     const state = studioStore.getState();
@@ -715,6 +853,41 @@ export function Viewport() {
   };
 
   /**
+   * Finds the topmost mesh under a canvas position.
+   *
+   * @param cx - Canvas x.
+   * @param cy - Canvas y.
+   * @returns The mesh's id, or null.
+   */
+  const meshAt = (cx: number, cy: number): Id | null => {
+    const state = studioStore.getState();
+    const model = currentModel(state);
+    const pose = getRigPose(state);
+    if (!model || !pose) return null;
+    // Draw order decides what is on top, so test meshes in drawing order.
+    const drawn =
+      evaluator.current?.evaluator.evaluate(valueLookup(model, state.values)).meshes ?? [];
+    return hitMesh(
+      drawn.map((p) => ({ mesh: p.mesh, positions: pose.meshes.get(p.mesh.id) as Float32Array })),
+      cx,
+      cy,
+    );
+  };
+
+  /**
+   * Finds the part of the character under a canvas position.
+   *
+   * @param cx - Canvas x.
+   * @param cy - Canvas y.
+   * @returns The part, or undefined.
+   */
+  const partAt = (cx: number, cy: number) => {
+    const hit = meshAt(cx, cy);
+    const parts = partsOf(currentModel(studioStore.getState()));
+    return hit ? parts.find((p) => p.ids.includes(hit)) : undefined;
+  };
+
+  /**
    * Starts a pan, a selection, a marquee or a keyform drag.
    *
    * @param event - The pointer event.
@@ -733,6 +906,17 @@ export function Viewport() {
       return;
     }
     if (event.button !== 0) return;
+    if (!editsPoints(state)) {
+      const part = state.tab === 'rig' ? partAt(cx, cy) : undefined;
+      const add = event.shiftKey || event.ctrlKey || event.metaKey;
+      if (part) state.select(part.ids, add ? 'toggle' : 'replace');
+      else {
+        // Dragging beside the character moves the view.
+        if (state.tab === 'rig' && !add) state.select([]);
+        drag.current = { kind: 'pan', x: sx, y: sy };
+      }
+      return;
+    }
     const radius = HIT_RADIUS_PX / m.scale;
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const primaryId = state.selection[0];
@@ -851,13 +1035,7 @@ export function Viewport() {
         return;
       }
     }
-    // Draw order decides what is on top, so test meshes in drawing order.
-    const drawn = evaluator.current?.evaluator.evaluate(valueOf).meshes ?? [];
-    const hit = hitMesh(
-      drawn.map((p) => ({ mesh: p.mesh, positions: pose.meshes.get(p.mesh.id) as Float32Array })),
-      cx,
-      cy,
-    );
+    const hit = meshAt(cx, cy);
     if (hit && (hit !== primaryId || additive)) {
       state.select([hit], additive ? 'toggle' : 'replace');
       return;
@@ -876,12 +1054,16 @@ export function Viewport() {
    */
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
-    if (!d) return;
     const state = studioStore.getState();
     const model = currentModel(state);
     const m = getMapping(state);
     if (!model || !m) return;
     const { sx, sy, cx, cy } = positions(event, m);
+    if (!d) {
+      const pointing = state.tab === 'rig' && !state.detail;
+      state.setHovered((pointing && partAt(cx, cy)?.ids) || []);
+      return;
+    }
     switch (d.kind) {
       case 'pan':
         state.setView(
@@ -1008,6 +1190,7 @@ export function Viewport() {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerLeave={() => studioStore.getState().setHovered([])}
       onPointerCancel={() => {
         const kind = drag.current?.kind;
         if (kind === 'points' || kind === 'rotate' || kind === 'transform' || kind === 'meshMove')

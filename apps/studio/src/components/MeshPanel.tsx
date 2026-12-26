@@ -1,5 +1,5 @@
 /**
- * The Mesh section of the Rig tab: vertex and triangle counts, the switch
+ * The Mesh section of points and keys: vertex and triangle counts, the switch
  * into mesh mode, and re-meshing at a chosen density.
  *
  * @module

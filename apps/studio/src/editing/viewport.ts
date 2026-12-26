@@ -131,3 +131,48 @@ export function panBy(
   const { scale } = screenMapping(canvas, width, height, view);
   return { ...view, panX: view.panX - dx / scale, panY: view.panY - dy / scale };
 }
+
+/** A rectangle inside the viewport, in screen pixels from its top left corner. */
+export interface ScreenRect {
+  /** Left edge. */
+  left: number;
+  /** Top edge. */
+  top: number;
+  /** Width. */
+  width: number;
+  /** Height. */
+  height: number;
+}
+
+/**
+ * The view that fits the whole canvas inside a rectangle of the viewport,
+ * such as the space left between the panels.
+ *
+ * @param canvas - Model canvas information.
+ * @param width - Viewport width.
+ * @param height - Viewport height.
+ * @param rect - Where the canvas should fit.
+ * @returns The view, centred in the rectangle.
+ */
+export function viewInside(
+  canvas: CanvasInfo,
+  width: number,
+  height: number,
+  rect: ScreenRect,
+): ViewState {
+  const full = screenMapping(canvas, width, height, DEFAULT_VIEW).scale;
+  const ppu = canvas.pixelsPerUnit || 1;
+  const inside = Math.min(
+    (Math.max(1, rect.width) * ppu) / canvas.width,
+    (Math.max(1, rect.height) * ppu) / canvas.height,
+  );
+  const zoom = Math.min(ZOOM_LIMITS.max, Math.max(ZOOM_LIMITS.min, inside / full));
+  return panBy(
+    canvas,
+    width,
+    height,
+    { ...DEFAULT_VIEW, zoom },
+    rect.left + rect.width / 2 - width / 2,
+    rect.top + rect.height / 2 - height / 2,
+  );
+}

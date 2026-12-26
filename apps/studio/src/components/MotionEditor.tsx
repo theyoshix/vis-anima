@@ -479,7 +479,7 @@ export function Timeline() {
   if (!model || !motion)
     return (
       <div className="timeline timeline--empty" ref={box}>
-        <p className="hint">Add or select a motion in the Motions tab to edit its curves here.</p>
+        <p className="hint">Add or select a motion to edit its curves here.</p>
       </div>
     );
   const s = studioStore.getState();
