@@ -240,11 +240,27 @@ modes below:
   Every part starts as light. _Mark finished_ turns it to paint and lights
   its arc of the ring; with nothing selected, it does so for the whole
   character. This is saved in the file, only to show what is left to do.
-- **Animate** has motions with their timeline, expressions and physics, with
-  every slider on the left to pose with.
-- **Perform** shows the character live, the way an app embedding it will.
+- **Animate** has every move the character can do, and its expressions, as
+  pictures to click: its own motions first, then the built-in gestures it has the
+  parts for. A move plays on top of the pose with physics, the ring filling as it
+  goes, and the pose comes back afterwards. An expression stays on until another
+  is chosen. **Follow-through** sets how hair, a tail and arms trail behind:
+  from still to wild, and from springy to drifting. Letting go of a slider swings
+  that part to show the change. **Points and keys** has motions on a timeline,
+  expressions value by value, the physics chains, and every slider.
+- **Perform** shows the character live, the way an app embedding it will. It
+  looks at the mouse and says what is typed, with any `[cues]` in it; a line
+  without cues gets a gesture that fits its words (a wave for "hello"), which is
+  the Studio's doing and not the player's. **Moods and moves** opens a panel
+  with the same pictures, and, for app makers, moods, still pictures and the
+  commands sent.
 
-In Build, and in Animate's motions and expressions, drag the **rings** on the
+The swing slider sets the output `scale` of a trail's physics chains against the
+range of what they move, in steps that grow towards wild; softness sets the
+`delay` of their particles. Chains that move one thing, such as strands of the
+same hair, change together and keep their proportions.
+
+In Build and Animate, drag the **rings** on the
 character to pose it: the head, body and tail follow the direction of the
 drag, and a hand is brought to the pointer by bending the shoulder and elbow.
 Double-click a ring to put that part back, or use the arrow keys on a focused

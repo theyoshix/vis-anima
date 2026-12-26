@@ -5,6 +5,7 @@
  * @module
  */
 import { isFinished, partsOf } from '../editing/parts.js';
+import { useRehearsal } from '../rehearsal.js';
 import { currentModel, useStudio } from '../store.js';
 
 /** A full turn, in radians. */
@@ -99,6 +100,7 @@ export function Projector() {
             d={marksPath(412, 446, MARKS, i * share + GAP, (i + 1) * share - GAP)}
           />
         ))}
+        <MoveProgress />
       </svg>
       <svg className="projector__floor" viewBox="-500 -80 1000 160">
         <ellipse rx="470" ry="74" />
@@ -106,5 +108,24 @@ export function Projector() {
         <ellipse className="projector__source" rx="190" ry="30" />
       </svg>
     </div>
+  );
+}
+
+/** Marks all the way round, for showing progress. */
+const PROGRESS_MARKS = 120;
+
+/**
+ * How far through a move the character is: marks that fill the ring.
+ *
+ * @returns The marks, or nothing between moves.
+ */
+function MoveProgress() {
+  const done = useRehearsal((s) => (s.move === null ? 0 : Math.ceil(s.progress * PROGRESS_MARKS)));
+  if (done === 0) return null;
+  return (
+    <path
+      className="projector__progress"
+      d={marksPath(412, 446, done, 0, (done / PROGRESS_MARKS) * TURN)}
+    />
   );
 }

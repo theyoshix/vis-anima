@@ -28,7 +28,8 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
  */
 export function showsRings(state: Pick<Studio, 'tab' | 'detail'>): boolean {
   if (state.tab === 'rig') return !state.detail;
-  return state.tab === 'motions' || state.tab === 'expressions';
+  if (state.tab === 'physics') return !state.detail;
+  return state.tab !== 'preview';
 }
 
 /**

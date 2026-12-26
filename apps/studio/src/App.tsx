@@ -4,26 +4,22 @@
  *
  * @module
  */
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type MouseEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type MouseEvent } from 'react';
 import { importPsdInBackground } from './authoring-client.js';
 import { ExpressionsEditor } from './components/ExpressionsEditor.js';
 import { AutoRigDialog } from './components/AutoRigDialog.js';
+import { FollowThroughPanel } from './components/FollowThroughPanel.js';
 import { MergeDialog } from './components/MergeDialog.js';
 import { deleteSelectedVertices } from './components/MeshPanel.js';
 import { MotionEditor, Timeline } from './components/MotionEditor.js';
+import { MovesPanel } from './components/MovesPanel.js';
 import { Outliner } from './components/Outliner.js';
+import { Pane } from './components/Pane.js';
 import { PartInspector } from './components/PartInspector.js';
 import { PartsPanel } from './components/PartsPanel.js';
 import { ParametersPanel } from './components/ParametersPanel.js';
 import { PhysicsEditor } from './components/PhysicsEditor.js';
-import { PreviewPanel } from './components/PreviewPanel.js';
+import { PerformView } from './components/PerformView.js';
 import { Projector } from './components/Projector.js';
 import { Viewport } from './components/Viewport.js';
 import { loadFromFiles, loadFromUrl, openAnima, type LoadedModel } from './load-model.js';
@@ -48,11 +44,11 @@ import {
 /** The modes, in order. */
 const MODES: readonly (readonly [StudioMode, string, string])[] = [
   ['build', 'Build', 'Shape the character and how each part moves'],
-  ['animate', 'Animate', 'Motions, expressions and physics'],
+  ['animate', 'Animate', 'Moves, expressions, and how hair and tail follow'],
   ['perform', 'Perform', 'See the character live, as an app will show it'],
 ];
 
-/** The tabs in Animate, in order. */
+/** The tabs in Animate with points and keys, in order. */
 const ANIMATE_TABS: readonly (readonly [StudioTab, string])[] = [
   ['motions', 'Motions'],
   ['expressions', 'Expressions'],
@@ -182,37 +178,6 @@ declare global {
   }
 }
 
-/** Props for {@link Pane}. */
-interface PaneProps {
-  /** Which side of the character it is on. */
-  side: 'left' | 'right';
-  /** Name for assistive technology. */
-  label: string;
-  /** Face the viewer squarely instead of angling in, for dense editors. */
-  flat: boolean;
-  /** Content. */
-  children: ReactNode;
-}
-
-/**
- * A glass panel beside the character.
- *
- * @param props - Side, label and content.
- * @returns The panel.
- */
-function Pane({ side, label, flat, children }: PaneProps) {
-  return (
-    <section
-      className={`pane pane--${side}${flat ? ' pane--flat' : ''}`}
-      aria-label={label}
-      data-testid={`pane-${side}`}
-    >
-      <div className="pane__glass" aria-hidden="true" />
-      <div className="pane__content">{children}</div>
-    </section>
-  );
-}
-
 /**
  * The Studio window.
  *
@@ -224,6 +189,7 @@ export function App() {
   const [rigging, setRigging] = useState(false);
   const [structure, setStructure] = useState(false);
   const [animateTab, setAnimateTab] = useState<StudioTab>('motions');
+  const [performing, setPerforming] = useState(false);
   const [stage, setStage] = useState<HTMLElement | null>(null);
   const space = useRef<HTMLDivElement>(null);
   const doc = useStudio((s) => s.doc);
@@ -359,8 +325,16 @@ export function App() {
   const setMode = (next: StudioMode) =>
     s.setTab(next === 'build' ? 'rig' : next === 'perform' ? 'preview' : animateTab);
 
+  const leftTitle = mode === 'build' ? 'Parts' : detail ? 'Pose' : 'Moves';
+
   return (
-    <div className="studio" data-mode={mode} data-tab={tab}>
+    <div
+      className="studio"
+      data-mode={mode}
+      data-tab={tab}
+      data-detail={detail}
+      data-panel={mode !== 'perform' || performing}
+    >
       <main className="studio__stage">
         <div className="studio__space" ref={space}>
           <Projector />
@@ -436,7 +410,7 @@ export function App() {
         <span className="studio__doc">{doc && `${doc.name}${dirty ? ' (unsaved)' : ''}`}</span>
       </header>
       {mode !== 'perform' && (
-        <Pane side="left" label={mode === 'build' ? 'Parts' : 'Pose'} flat={mode !== 'build'}>
+        <Pane key={leftTitle} side="left" label={leftTitle} flat={mode !== 'build' && detail}>
           {mode === 'build' && detail && (
             <nav className="tabs">
               <button aria-pressed={!structure} onClick={() => setStructure(false)}>
@@ -447,11 +421,13 @@ export function App() {
               </button>
             </nav>
           )}
-          {!(mode === 'build' && detail) && (
-            <h2 className="pane__title">{mode === 'build' ? 'Parts' : 'Pose'}</h2>
-          )}
+          {!(mode === 'build' && detail) && <h2 className="pane__title">{leftTitle}</h2>}
           {mode === 'animate' ? (
-            <ParametersPanel />
+            detail ? (
+              <ParametersPanel />
+            ) : (
+              <MovesPanel />
+            )
           ) : detail && structure ? (
             <Outliner />
           ) : (
@@ -459,34 +435,51 @@ export function App() {
           )}
         </Pane>
       )}
-      <Pane
-        side="right"
-        label={MODES.find(([id]) => id === mode)?.[1] ?? ''}
-        flat={mode !== 'build' || detail}
-      >
-        {mode === 'animate' && (
-          <nav className="tabs">
-            {ANIMATE_TABS.map(([id, label]) => (
-              <button
-                key={id}
-                aria-pressed={tab === id}
-                onClick={() => {
-                  setAnimateTab(id);
-                  s.setTab(id);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
-        )}
-        {tab === 'rig' && <PartInspector />}
-        {tab === 'expressions' && <ExpressionsEditor />}
-        {tab === 'motions' && <MotionEditor />}
-        {tab === 'physics' && <PhysicsEditor />}
-        {tab === 'preview' && <PreviewPanel stage={stage} />}
-      </Pane>
-      {tab === 'motions' && (
+      {mode === 'perform' ? (
+        <PerformView stage={stage} open={performing} onOpen={setPerforming} />
+      ) : (
+        <Pane side="right" label={mode === 'build' ? 'Build' : 'Follow-through'} flat={detail}>
+          {mode === 'build' && <PartInspector />}
+          {mode === 'animate' && !detail && (
+            <>
+              <h2 className="pane__title">Follow-through</h2>
+              <FollowThroughPanel />
+            </>
+          )}
+          {mode === 'animate' && detail && (
+            <>
+              <nav className="tabs">
+                {ANIMATE_TABS.map(([id, label]) => (
+                  <button
+                    key={id}
+                    aria-pressed={tab === id}
+                    onClick={() => {
+                      setAnimateTab(id);
+                      s.setTab(id);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
+              {tab === 'expressions' && <ExpressionsEditor />}
+              {tab === 'motions' && <MotionEditor />}
+              {tab === 'physics' && <PhysicsEditor />}
+            </>
+          )}
+          {mode === 'animate' && doc && (
+            <button
+              className="detail-toggle"
+              aria-expanded={detail}
+              onClick={() => s.setDetail(!detail)}
+              title="Edit motions on a timeline, expressions value by value, and the physics behind it all"
+            >
+              Points and keys
+            </button>
+          )}
+        </Pane>
+      )}
+      {tab === 'motions' && detail && (
         <section className="studio__timeline" aria-label="Timeline">
           <Timeline />
         </section>

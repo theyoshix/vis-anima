@@ -205,8 +205,19 @@ h3 {
   right: calc(var(--pane-width) + var(--pane-gap) + 8px);
 }
 
-.studio[data-tab='motions'] .studio__space {
+.studio[data-tab='motions'][data-detail='true'] .studio__space {
   bottom: calc(var(--foot) + 228px);
+}
+
+/* Perform gives the character the whole window, above the line to say, with headroom for raised hands. */
+.studio[data-mode='perform'] .studio__space {
+  top: calc(var(--bar) + 9vh);
+  bottom: calc(var(--foot) + 60px);
+}
+
+.studio[data-panel='false'] .studio__space {
+  right: var(--pane-gap);
+  left: var(--pane-gap);
 }
 
 .studio__bar {
@@ -374,6 +385,16 @@ h3 {
 .studio[data-mode='build'] .projector__part.is-selected {
   stroke: var(--spark);
   opacity: 1;
+}
+
+/* In Animate the ring shows how far through a move the character is. */
+.studio[data-mode='animate'] .projector__part {
+  opacity: 0.2;
+}
+
+.projector .projector__progress {
+  stroke: var(--text);
+  stroke-width: 7;
 }
 
 .projector__floor {
@@ -582,6 +603,152 @@ h3 {
 .part__note {
   font-size: 13px;
   font-weight: 500;
+}
+
+/* Pictures to choose from */
+
+.pane__lead {
+  margin: -6px 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+
+.picture {
+  display: block;
+  padding: 0;
+  text-align: center;
+}
+
+.picture__frame {
+  display: block;
+  aspect-ratio: 192 / 176;
+  background: rgb(164 236 255 / 8%);
+}
+
+.picture__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.picture__name {
+  display: block;
+  padding: 2px 4px 4px;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Follow-through */
+
+.feel {
+  margin-bottom: 14px;
+}
+
+.feel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.feel__head h3 {
+  margin: 0;
+  color: var(--text);
+}
+
+.feel__head button {
+  flex: none;
+  padding: 1px 9px;
+  font-size: 13px;
+}
+
+.feel__slider {
+  margin-top: 4px;
+}
+
+.feel__slider input {
+  width: 100%;
+}
+
+/* Perform */
+
+.say {
+  position: absolute;
+  bottom: calc(var(--foot) - 4px);
+  left: 50%;
+  z-index: 2;
+  width: min(620px, 100vw - 2 * var(--pane-gap));
+  transform: translateX(-50%);
+}
+
+/* Beside an open panel, over the space the character stands in. */
+.studio[data-mode='perform'][data-panel='true'] .say {
+  left: calc(50% - (var(--pane-width) + var(--pane-gap)) / 2);
+  width: min(620px, 100vw - var(--pane-width) - 4 * var(--pane-gap));
+}
+
+.studio[data-mode='perform'][data-panel='true'] .studio__space {
+  left: var(--pane-gap);
+}
+
+.say__caption {
+  margin: 0 auto 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 14px;
+  background: var(--panel);
+  font-size: 18px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.say__caption:empty {
+  display: none;
+}
+
+.say__line {
+  display: flex;
+  gap: 6px;
+}
+
+.say__line input {
+  flex: 1;
+  padding: 8px 12px;
+  background: var(--panel);
+  font-size: 16px;
+}
+
+.say__line button {
+  flex: none;
+}
+
+/* Solid, as the light on the floor passes behind them. */
+.say__line button:disabled {
+  background: var(--panel);
+  color: var(--muted);
+  opacity: 1;
+}
+
+.say__line button[aria-pressed='false']:not(:disabled) {
+  background: #134058;
+}
+
+.maker {
+  margin-top: 16px;
+}
+
+.maker > summary {
+  cursor: pointer;
+  color: var(--muted);
 }
 
 /* Viewport */
