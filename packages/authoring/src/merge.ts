@@ -531,6 +531,13 @@ export function mergeBehaviour(
     out.parameterSets = sets;
   }
 
+  if (a.finished || b.finished) {
+    out.finished = [
+      ...(a.finished ?? []),
+      ...(b.finished ?? []).map((id) => idMap.meshes.get(id) ?? id),
+    ];
+  }
+
   if (a.glue || b.glue) {
     const glueIds = new Set((a.glue ?? []).map((g) => g.id));
     /**

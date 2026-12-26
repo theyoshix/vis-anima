@@ -6,7 +6,7 @@
  * @module
  */
 import type { Id, Model } from '@vis-anima/core';
-import { boundsOf, guessRoles, namesOf, type RigRole } from './autorig.js';
+import { boundsOf, guessRoles, namesOf, rigParameterGroup, type RigRole } from './autorig.js';
 import { findObject, gridOf } from './objects.js';
 import { poseRig } from './rig-pose.js';
 
@@ -18,6 +18,8 @@ export interface CharacterPart {
   name: string;
   /** Its meshes, back to front. Empty for a part the art has no layer for. */
   ids: Id[];
+  /** Whether it is background, with nothing to rig. */
+  scenery?: boolean;
   /** For a part with no meshes: what adding its layer would give. */
   missing?: string;
 }
@@ -32,6 +34,8 @@ interface PartKind {
   sided?: boolean;
   /** Whether each layer is its own part, named after the layer. */
   named?: boolean;
+  /** Whether it is background, with nothing to rig. */
+  scenery?: boolean;
   /** What is lost without it, for parts worth pointing out as missing. */
   missing?: string;
 }
@@ -69,7 +73,7 @@ const KINDS: readonly (readonly [PartKind, readonly RigRole[]])[] = [
   [{ id: 'worn', name: 'Accessory', named: true }, ['bodySway']],
   [{ id: 'tail', name: 'Tail' }, ['tail']],
   [{ id: 'legs', name: 'Legs' }, ['legs']],
-  [{ id: 'other', name: 'Background', named: true }, ['ignore']],
+  [{ id: 'other', name: 'Background', named: true, scenery: true }, ['ignore']],
 ];
 
 /** Body layers worth listing apart from the body itself. */
@@ -146,7 +150,7 @@ export function characterParts(model: Model): CharacterPart[] {
       }
       const part = split.get(id);
       if (part) part.ids.push(mesh.id);
-      else split.set(id, { id, name, ids: [mesh.id] });
+      else split.set(id, { id, name, ids: [mesh.id], ...(kind.scenery && { scenery: true }) });
     }
     parts.push(...[...split.values()].sort((a, b) => (a.id < b.id ? -1 : 1)));
   }
@@ -187,9 +191,46 @@ export function partsOf(model: Model | null): CharacterPart[] {
   return kept.parts;
 }
 
+/**
+ * Whether a part is marked finished. Background always counts, and a part
+ * without a layer never does.
+ *
+ * @param model - The model.
+ * @param part - The part.
+ * @returns True when all its meshes are.
+ */
+export function isFinished(model: Model, part: CharacterPart): boolean {
+  if (part.scenery) return true;
+  return part.ids.length > 0 && part.ids.every((id) => model.finished?.includes(id));
+}
+
+/**
+ * Marks meshes as finished, or not.
+ *
+ * @param model - The model.
+ * @param ids - The meshes.
+ * @param on - Whether they are finished.
+ * @returns The new model.
+ */
+export function setFinished(model: Model, ids: readonly Id[], on: boolean): Model {
+  const finished = model.meshes
+    .map((m) => m.id)
+    .filter((id) => (ids.includes(id) ? on : model.finished?.includes(id)));
+  return { ...model, finished };
+}
+
+/** The part that the auto-rig's groups of parameters are about, whatever else they nudge. */
+const HOMES: Readonly<Record<string, string>> = {
+  Head: 'face',
+  Eyes: 'eyes',
+  Brows: 'brows',
+  Mouth: 'mouth',
+  Body: 'body',
+};
+
 /** The parameters that move some objects. */
 export interface MovedBy {
-  /** Parameters that mostly move these objects. */
+  /** Parameters that are about these objects, or mostly move them. */
   own: Id[];
   /** Parameters that move at least as much of the rest of the model. */
   shared: Id[];
@@ -238,14 +279,22 @@ export function parametersMoving(model: Model, ids: readonly Id[]): MovedBy {
     }
     for (const p of moves) counts.set(p, (counts.get(p) ?? 0) + 1);
   }
+  const parts = partsOf(model);
+  const selected = parts.filter((p) => p.ids.some((id) => ids.includes(id))).map((p) => p.id);
   /**
-   * Whether a parameter is mostly about these objects: raising an arm also
-   * nudges the clothes at the shoulder, but is still the arm's.
+   * Whether a parameter is about these objects. Closing an eye also nudges
+   * its brow, but is still the eye's; without such a home, it belongs where
+   * it moves more meshes than elsewhere.
    *
    * @param p - The parameter.
-   * @returns True when it moves more of them than of the rest.
+   * @returns True when it is.
    */
-  const isOwn = (p: Id) => (inside.get(p) ?? 0) > (outside.get(p) ?? 0);
+  const isOwn = (p: Id) => {
+    const home = HOMES[rigParameterGroup(p)];
+    if (selected.length && parts.some((part) => part.id === home && part.ids.length))
+      return selected.includes(home as string);
+    return (inside.get(p) ?? 0) > (outside.get(p) ?? 0);
+  };
   const list = model.parameters.map((p) => p.id).filter((p) => bound.has(p));
   return {
     own: list.filter(isOwn),

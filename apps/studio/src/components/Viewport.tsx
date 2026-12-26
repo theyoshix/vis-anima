@@ -8,7 +8,7 @@
 import { mapPoint } from '@vis-anima/authoring';
 import { createPoseEvaluator, type Id, type Model, type PoseEvaluator } from '@vis-anima/core';
 import { decodeImage } from '@vis-anima/player';
-import { createRenderer, type Renderer } from '@vis-anima/renderer';
+import { createRenderer, type WebGL2Renderer } from '@vis-anima/renderer';
 import { useEffect, useRef, type PointerEvent, type RefObject, type WheelEvent } from 'react';
 import { activeFormIndex } from '../editing/grid.js';
 import {
@@ -57,7 +57,9 @@ import {
   type ScreenMapping,
 } from '../editing/viewport.js';
 import type { PointerPosition } from './pointer.js';
-import { partsOf } from '../editing/parts.js';
+import { isFinished, partsOf } from '../editing/parts.js';
+import { createLight, type Light } from '../light.js';
+import { placeRings, PoseRings, showsRings } from './PoseRings.js';
 import {
   currentModel,
   editsPoints,
@@ -96,6 +98,19 @@ const COLORS = {
 
 /** Width of the line around a part, in screen pixels. */
 const OUTLINE_PX = 2;
+
+/** How long a part takes to turn from light to paint, roughly, in milliseconds. */
+const PAINT_MS = 260;
+
+/** How painted each mesh is drawn, while that changes. */
+interface PaintLevels {
+  /** The document they are for. */
+  revision: number;
+  /** When they were last worked out, in milliseconds. */
+  time: number;
+  /** 0 for light to 1 for paint, by mesh. */
+  levels: Map<Id, number>;
+}
 
 /** A pose evaluator kept for one model. */
 interface CachedEvaluator {
@@ -337,7 +352,10 @@ export interface ViewportProps {
 export function Viewport({ frame: space }: ViewportProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
-  const renderer = useRef<Renderer | null>(null);
+  const renderer = useRef<WebGL2Renderer | null>(null);
+  const light = useRef<Light | null>(null);
+  const paint = useRef<PaintLevels | null>(null);
+  const rings = useRef<HTMLDivElement>(null);
   const evaluator = useRef<CachedEvaluator | null>(null);
   const loadedRevision = useRef<number | null>(null);
   const rigPose = useRef<CachedRigPose | null>(null);
@@ -392,6 +410,39 @@ export function Viewport({ frame: space }: ViewportProps) {
     if (next.zoom !== zoom || next.panX !== panX || next.panY !== panY) state.setView(next, true);
   };
 
+  /**
+   * Moves every mesh's paint towards what it should be: only finished parts
+   * are painted while picking and posing parts in Build, and everything
+   * elsewhere.
+   *
+   * @param model - The model.
+   * @param state - Store state.
+   * @returns The levels, and whether they are still changing.
+   */
+  const stepPaint = (model: Model, state: Studio) => {
+    const projected = state.tab === 'rig' && !state.detail;
+    const revision = state.doc?.revision ?? 0;
+    const last = paint.current?.revision === revision ? paint.current : null;
+    const time = performance.now();
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // After a pause the first step is a frame's worth, not the whole pause.
+    const step = calm ? 1 : 1 - Math.exp(-Math.min(50, time - (last?.time ?? 0)) / PAINT_MS);
+    const levels = new Map<Id, number>();
+    let changing = false;
+    for (const part of partsOf(model)) {
+      const goal = !projected || isFinished(model, part) ? 1 : 0;
+      for (const id of part.ids) {
+        const level = last?.levels.get(id) ?? goal;
+        const next = level + (goal - level) * step;
+        const done = Math.abs(goal - next) < 0.01;
+        if (!done) changing = true;
+        levels.set(id, done ? goal : next);
+      }
+    }
+    paint.current = { revision, time, levels };
+    return { levels, changing };
+  };
+
   /** Draws one frame: the model, then the overlay. */
   const draw = () => {
     fit();
@@ -409,8 +460,29 @@ export function Viewport({ frame: space }: ViewportProps) {
     if (evaluator.current?.model !== model)
       evaluator.current = { model, evaluator: createPoseEvaluator(model) };
     const pose = evaluator.current.evaluator.evaluate(valueLookup(model, state.values));
-    r.draw(pose, state.view);
+    const m = getMapping(state);
+    const { levels, changing } = stepPaint(model, state);
+    if (light.current && m && [...levels.values()].some((level) => level < 1)) {
+      const { height, originY, pixelsPerUnit } = model.canvas;
+      /**
+       * A height on the model's canvas as a height on the screen.
+       *
+       * @param share - 0 at the bottom, 1 at the top.
+       * @returns The same, for the viewport.
+       */
+      const heightOf = (share: number) =>
+        1 -
+        toScreen(m, 0, ((1 - share) * height - originY) / pixelsPerUnit)[1] / size.current.height;
+      light.current.draw(pose, state.view, {
+        paint: levels,
+        selected: state.selection,
+        floor: [heightOf(0.05), heightOf(0.25)],
+        pixelRatio: window.devicePixelRatio || 1,
+      });
+    } else r.draw(pose, state.view);
+    if (changing) requestDraw();
     drawOverlay(model, state);
+    placeRings(rings.current, model, state.values, m);
   };
 
   /** Schedules a frame. */
@@ -690,6 +762,7 @@ export function Viewport({ frame: space }: ViewportProps) {
     wrapEl.prepend(glEl);
     try {
       renderer.current = createRenderer(glEl);
+      light.current = createLight(renderer.current);
     } catch (error) {
       studioStore.getState().setStatus(String(error), true);
       return;
@@ -715,6 +788,7 @@ export function Viewport({ frame: space }: ViewportProps) {
       frame.current = 0;
       renderer.current?.dispose();
       renderer.current = null;
+      light.current = null;
       glEl.remove();
       loadedRevision.current = null;
     };
@@ -741,6 +815,10 @@ export function Viewport({ frame: space }: ViewportProps) {
       cancelled = true;
     };
   }, [revision]);
+
+  // Rings that have just appeared need placing.
+  const posing = useStudio(showsRings);
+  useEffect(requestDraw, [posing]);
 
   /**
    * Converts a pointer event into screen and canvas positions.
@@ -1202,6 +1280,7 @@ export function Viewport({ frame: space }: ViewportProps) {
       data-testid="viewport"
     >
       <canvas ref={overlay} className="viewport__overlay" />
+      <PoseRings host={rings} mapping={() => getMapping(studioStore.getState())} />
     </div>
   );
 }

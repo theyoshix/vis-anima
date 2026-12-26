@@ -6,7 +6,7 @@
  */
 import { decodeImage } from '@vis-anima/player';
 import { useEffect, useState } from 'react';
-import { partsKey, partsOf, type CharacterPart } from '../editing/parts.js';
+import { partsKey, isFinished, partsOf, type CharacterPart } from '../editing/parts.js';
 import { drawPartPictures } from '../part-pictures.js';
 import { currentModel, studioStore, useStudio } from '../store.js';
 
@@ -61,11 +61,12 @@ export function PartsPanel() {
   const row = (part: CharacterPart) => {
     const picture = pictures.get(part.id);
     const selected = part.ids.some((id) => selection.includes(id));
+    const finished = isFinished(model, part);
     const pointed = part.ids.some((id) => hovered.includes(id));
     return (
       <li key={part.id}>
         <button
-          className={`part${pointed ? ' is-hovered' : ''}`}
+          className={`part${finished ? ' is-finished' : ''}${pointed ? ' is-hovered' : ''}`}
           aria-pressed={selected}
           disabled={!part.ids.length}
           title={part.missing}
@@ -78,10 +79,20 @@ export function PartsPanel() {
           <span className="part__picture">{picture && <img src={picture} alt="" />}</span>
           <span className="part__name">{part.name}</span>
           {part.missing && <span className="part__note">needs a layer</span>}
+          {finished && !part.scenery && <span className="part__note">finished</span>}
         </button>
       </li>
     );
   };
 
-  return <ul className="parts">{partsOf(model).map(row)}</ul>;
+  const parts = partsOf(model);
+  const toRig = parts.filter((p) => p.ids.length && !p.scenery);
+  return (
+    <>
+      <p className="parts__count">
+        {toRig.filter((p) => isFinished(model, p)).length} of {toRig.length} finished
+      </p>
+      <ul className="parts">{parts.map(row)}</ul>
+    </>
+  );
 }

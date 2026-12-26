@@ -18,6 +18,7 @@ import {
   renameParameter,
   updateParameter,
 } from '../editing/parameters.js';
+import { sliderLabel } from '../editing/labels.js';
 import { parametersMoving } from '../editing/parts.js';
 import { currentModel, editsPoints, studioStore, useStudio } from '../store.js';
 import { formatNumber, NumberField, TextField } from './fields.js';
@@ -64,9 +65,10 @@ export function ParametersPanel({ ids = [] }: ParametersPanelProps) {
    * Sliders for some parameters.
    *
    * @param list - The parameters.
+   * @param ends - Whether to say what each end does.
    * @returns One row each.
    */
-  const rows = (list: ParameterDef[]) =>
+  const rows = (list: ParameterDef[], ends = false) =>
     list.map((p) => (
       <ParameterRow
         key={p.id}
@@ -75,6 +77,7 @@ export function ParametersPanel({ ids = [] }: ParametersPanelProps) {
         value={values[p.id] ?? p.default}
         active={detail && p.id === active}
         detail={detail}
+        ends={ends}
         primary={primary}
       />
     ));
@@ -88,7 +91,7 @@ export function ParametersPanel({ ids = [] }: ParametersPanelProps) {
   else
     sliders = (
       <>
-        {rows(own)}
+        {rows(own, true)}
         {shared.length > 0 && (
           <details className="params__group">
             <summary>Moves with the rest of the body</summary>
@@ -150,6 +153,8 @@ interface ParameterRowProps {
   active: boolean;
   /** Whether to mark where the keys are. */
   detail: boolean;
+  /** Whether to say what each end does. */
+  ends: boolean;
   /** The selected object being edited, if any. */
   primary: Id | null;
 }
@@ -160,13 +165,15 @@ interface ParameterRowProps {
  * @param props - The parameter and its state.
  * @returns The row.
  */
-function ParameterRow({ model, def, value, active, detail, primary }: ParameterRowProps) {
+function ParameterRow({ model, def, value, active, detail, ends, primary }: ParameterRowProps) {
   const [editing, setEditing] = useState(false);
   const s = studioStore.getState();
   const object = primary ? findObject(model, primary) : undefined;
   const own = object ? objectKeys(object, def.id) : [];
   const all = parameterKeys(model, def.id);
   const span = def.max - def.min || 1;
+  // Points and keys shows the model's own names, which other tools know it by.
+  const label = detail ? { name: def.name } : sliderLabel(def);
   const onKey = keyIndexOf(own, value) >= 0;
   const outside = keysOutsideRange(model, def.id);
 
@@ -186,12 +193,12 @@ function ParameterRow({ model, def, value, active, detail, primary }: ParameterR
     <div className={`param${active ? ' is-active' : ''}`}>
       <div className="param__line" onClick={() => s.setActiveParameter(def.id)}>
         <span className="param__name" title={def.id}>
-          {def.name}
+          {label.name}
         </span>
         <div className="param__slider">
           <input
             type="range"
-            aria-label={def.name}
+            aria-label={label.name}
             min={def.min}
             max={def.max}
             step={span / 600}
@@ -200,6 +207,12 @@ function ParameterRow({ model, def, value, active, detail, primary }: ParameterR
             onChange={(e) => s.setValue(def.id, snap(Number(e.target.value), all, span))}
             onDoubleClick={() => s.setValue(def.id, def.default)}
           />
+          {ends && label.ends && (
+            <div className="param__ends">
+              <span>{label.ends[0]}</span>
+              <span>{label.ends[1]}</span>
+            </div>
+          )}
           {detail && (
             <div className="param__ticks">
               {all.map((k) => (
@@ -218,7 +231,7 @@ function ParameterRow({ model, def, value, active, detail, primary }: ParameterR
             </div>
           )}
         </div>
-        <output>{formatNumber(value)}</output>
+        <output>{detail ? formatNumber(value) : Number(value.toFixed(1))}</output>
       </div>
       {active && (
         <div className="param__detail">

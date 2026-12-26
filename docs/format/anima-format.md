@@ -53,6 +53,8 @@ to `data.bin` and replaced in `model.json` by a reference:
 - **Behaviour** (all optional): expressions, motions (curves of linear, bezier, stepped and
   inverse-stepped segments; times in seconds), physics (pendulum chains with inputs and outputs),
   part switching groups, and parameter sets such as `EyeBlink` and `LipSync`.
+- **Finished** (optional): ids of the meshes the author has marked as done in the editor. Progress
+  only; players ignore it.
 - **Texture paths** in `Model.textures` are paths inside the archive.
 
 ## Versions

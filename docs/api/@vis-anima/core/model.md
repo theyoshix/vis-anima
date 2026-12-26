@@ -457,6 +457,17 @@ Defined in: [packages/core/src/model.ts:268](https://github.com/theyoshix/vis-an
 
 Named facial expressions.
 
+##### finished?
+
+```ts
+finished?: string[];
+```
+
+Defined in: [packages/core/src/model.ts:283](https://github.com/theyoshix/vis-anima/blob/main/packages/core/src/model.ts#L283)
+
+Meshes the author has marked as finished in the editor. Progress only:
+it changes nothing about how the model looks or moves.
+
 ##### formatVersion
 
 ```ts
@@ -1164,6 +1175,6 @@ A red, green, blue triple, each from 0 to 1.
 const MODEL_FORMAT_VERSION: 1 = 1;
 ```
 
-Defined in: [packages/core/src/model.ts:282](https://github.com/theyoshix/vis-anima/blob/main/packages/core/src/model.ts#L282)
+Defined in: [packages/core/src/model.ts:287](https://github.com/theyoshix/vis-anima/blob/main/packages/core/src/model.ts#L287)
 
 Current version of the data model. Bumped on breaking changes.

@@ -291,7 +291,7 @@ Pixels of each texture, in [Model.textures](../core/model.md#textures) order. Wi
 
 ### TextureRegion
 
-Defined in: [merge.ts:583](https://github.com/theyoshix/vis-anima/blob/main/packages/authoring/src/merge.ts#L583)
+Defined in: [merge.ts:590](https://github.com/theyoshix/vis-anima/blob/main/packages/authoring/src/merge.ts#L590)
 
 A rectangle of one source texture.
 
@@ -303,7 +303,7 @@ A rectangle of one source texture.
 rect: Rect;
 ```
 
-Defined in: [merge.ts:587](https://github.com/theyoshix/vis-anima/blob/main/packages/authoring/src/merge.ts#L587)
+Defined in: [merge.ts:594](https://github.com/theyoshix/vis-anima/blob/main/packages/authoring/src/merge.ts#L594)
 
 Area in that texture's pixels.
 
@@ -313,7 +313,7 @@ Area in that texture's pixels.
 texture: number;
 ```
 
-Defined in: [merge.ts:585](https://github.com/theyoshix/vis-anima/blob/main/packages/authoring/src/merge.ts#L585)
+Defined in: [merge.ts:592](https://github.com/theyoshix/vis-anima/blob/main/packages/authoring/src/merge.ts#L592)
 
 Index of the source texture.
 
@@ -587,7 +587,7 @@ function repackTextures(
 ): ModelTexture[];
 ```
 
-Defined in: [merge.ts:600](https://github.com/theyoshix/vis-anima/blob/main/packages/authoring/src/merge.ts#L600)
+Defined in: [merge.ts:607](https://github.com/theyoshix/vis-anima/blob/main/packages/authoring/src/merge.ts#L607)
 
 Cuts each mesh's region out of its texture, packs all regions into a new
 atlas, and rewrites the model's texture list, mesh texture indices and
@@ -719,7 +719,7 @@ function uvBounds(
 ): Rect | null;
 ```
 
-Defined in: [merge.ts:562](https://github.com/theyoshix/vis-anima/blob/main/packages/authoring/src/merge.ts#L562)
+Defined in: [merge.ts:569](https://github.com/theyoshix/vis-anima/blob/main/packages/authoring/src/merge.ts#L569)
 
 Finds the pixel rectangle a mesh's texture coordinates cover, grown by
 one pixel for filtering and clamped to the texture.

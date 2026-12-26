@@ -237,9 +237,22 @@ modes below:
   are called. Click a part in the list or on the character to see the
   sliders that move it. Shift-click adds another part. _Needs a layer_ marks
   eyes or a mouth the art has no separate layer for.
+  Every part starts as light. _Mark finished_ turns it to paint and lights
+  its arc of the ring; with nothing selected, it does so for the whole
+  character. This is saved in the file, only to show what is left to do.
 - **Animate** has motions with their timeline, expressions and physics, with
   every slider on the left to pose with.
 - **Perform** shows the character live, the way an app embedding it will.
+
+In Build, and in Animate's motions and expressions, drag the **rings** on the
+character to pose it: the head, body and tail follow the direction of the
+drag, and a hand is brought to the pointer by bending the shoulder and elbow.
+Double-click a ring to put that part back, or use the arrow keys on a focused
+ring. Rings appear once the rig has the standard parameters they move.
+
+Sliders have plain names, such as _Head turn_ for the auto-rig's `Angle X`.
+Points and keys shows the names in the file, which motions made elsewhere and
+other tools use. A slider you rename keeps your name everywhere.
 
 The wheel zooms, and dragging beside the character (or with the right or
 middle button anywhere) pans; _Fit view_ brings the whole character back.

@@ -5,7 +5,7 @@
  * @module
  */
 import { findObject } from '../editing/objects.js';
-import { partsOf } from '../editing/parts.js';
+import { isFinished, partsOf, setFinished } from '../editing/parts.js';
 import { currentModel, studioStore, useStudio } from '../store.js';
 import { ParametersPanel } from './ParametersPanel.js';
 import { RigInspector } from './RigInspector.js';
@@ -56,6 +56,11 @@ export function PartInspector() {
   // One layer of a part moves with the whole part, so show the part's sliders. A deformer has its own.
   const onlyMeshes = selection.every((id) => findObject(model, id)?.kind === 'mesh');
   const moved = onlyMeshes ? chosen.flatMap((p) => p.ids) : selection;
+  // With nothing selected, the button is about the whole character.
+  const all = partsOf(model).filter((p) => p.ids.length && !p.scenery);
+  const about = selection.length ? chosen.filter((p) => !p.scenery) : all;
+  const finished = about.length > 0 && about.every((p) => isFinished(model, p));
+  const what = about.length === 1 ? about[0]?.name : about === all ? 'everything' : 'parts';
   const first = selection[0] ? findObject(model, selection[0]) : undefined;
   const title =
     chosen.length === 1
@@ -68,6 +73,27 @@ export function PartInspector() {
     <div className="inspector">
       <h2 className="pane__title">{title}</h2>
       <ParametersPanel ids={moved} />
+      {about.length > 0 && (
+        <button
+          className={`finish${finished ? '' : ' button--primary'}`}
+          onClick={() =>
+            studioStore.getState().edit(finished ? `Reopen ${what}` : `Finish ${what}`, (m) =>
+              setFinished(
+                m,
+                about.flatMap((p) => p.ids),
+                !finished,
+              ),
+            )
+          }
+          title={
+            finished
+              ? 'Turn it back to light, as still to do'
+              : 'Turn it from light to paint, and count it as done'
+          }
+        >
+          {finished ? 'Not finished yet' : about === all ? 'Mark all finished' : 'Mark finished'}
+        </button>
+      )}
       <button
         className="detail-toggle"
         aria-expanded={detail}

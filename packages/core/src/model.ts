@@ -276,6 +276,11 @@ export interface Model {
   parameterSets?: ParameterSet[];
   /** Seams held closed between meshes. */
   glue?: Glue[];
+  /**
+   * Meshes the author has marked as finished in the editor. Progress only:
+   * it changes nothing about how the model looks or moves.
+   */
+  finished?: Id[];
 }
 
 /** Current version of the data model. Bumped on breaking changes. */

@@ -5,6 +5,7 @@
  */
 import type { Model, PhysicsComponent, PhysicsRange, PhysicsSetting } from '@vis-anima/core';
 import { useState } from 'react';
+import { sliderLabel } from '../editing/labels.js';
 import {
   addPhysicsSetting,
   appendParticle,
@@ -166,7 +167,7 @@ function SettingEditor({ model, setting, index }: SettingEditorProps) {
   const commit = (label: string, next: PhysicsSetting): void => {
     s.edit(label, (m) => updatePhysicsSetting(m, index, next));
   };
-  const params: [string, string][] = model.parameters.map((p) => [p.id, p.name]);
+  const params: [string, string][] = model.parameters.map((p) => [p.id, sliderLabel(p).name]);
   const particleOptions: [string, string][] = setting.particles.map((_, i) => [String(i), `#${i}`]);
 
   /**

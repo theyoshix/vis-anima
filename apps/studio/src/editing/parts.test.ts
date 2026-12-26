@@ -81,15 +81,37 @@ describe('fitting the view', () => {
 
 describe('parameters moving a part', () => {
   it('tells its own from those it shares through a deformer', () => {
-    const warp = createWarpDeformer(testModel(), { children: ['Face', 'Body'] });
-    let model = addObjectKey(warp.model, warp.id, 'ParamAngleX', 30);
-    model = addObjectKey(model, 'Face', 'ParamAngleY', 30);
+    // Not standard ones, which belong to a part whatever they move.
+    const parameters = ['Wind', 'Glow'].map((id) => ({
+      id,
+      name: id,
+      min: 0,
+      max: 30,
+      default: 0,
+    }));
+    const warp = createWarpDeformer({ ...testModel(), parameters }, { children: ['Face', 'Body'] });
+    let model = addObjectKey(warp.model, warp.id, 'Wind', 30);
+    model = addObjectKey(model, 'Face', 'Glow', 30);
     expect(parametersMoving(model, ['Face'])).toEqual({
-      own: ['ParamAngleY'],
-      shared: ['ParamAngleX'],
+      own: ['Glow'],
+      shared: ['Wind'],
     });
-    expect(parametersMoving(model, ['Body'])).toEqual({ own: [], shared: ['ParamAngleX'] });
+    expect(parametersMoving(model, ['Body'])).toEqual({ own: [], shared: ['Wind'] });
     expect(parametersMoving(model, ['Face', 'Body']).shared).toEqual([]);
+  });
+
+  it('gives the eyes their own sliders, though blinking also moves the brows', () => {
+    const base: Model = {
+      ...testModel(),
+      parameters: [{ id: 'ParamEyeLOpen', name: 'Eye L Open', min: 0, max: 2, default: 1 }],
+      meshes: [squareMesh('Face'), squareMesh('Left Eye'), squareMesh('Left Eyebrow')],
+    };
+    const model = ['Left Eye', 'Left Eyebrow'].reduce(
+      (m, id) => addObjectKey(m, id, 'ParamEyeLOpen', 0),
+      base,
+    );
+    expect(parametersMoving(model, ['Left Eye']).own).toEqual(['ParamEyeLOpen']);
+    expect(parametersMoving(model, ['Left Eyebrow']).shared).toEqual(['ParamEyeLOpen']);
   });
 
   it('keeps a slider with the part it is about when it also nudges a neighbour', () => {

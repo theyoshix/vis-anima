@@ -5,6 +5,7 @@
  */
 import { blendExpressionValue, type ExpressionBlend, type Model } from '@vis-anima/core';
 import { useState } from 'react';
+import { nameOf, sliderLabel } from '../editing/labels.js';
 import {
   createExpression,
   neutralExpressionValue,
@@ -122,7 +123,7 @@ export function ExpressionsEditor() {
             <tbody>
               {expression.parameters.map((p) => (
                 <tr key={p.id}>
-                  <td title={p.id}>{model.parameters.find((d) => d.id === p.id)?.name ?? p.id}</td>
+                  <td title={p.id}>{nameOf(model, p.id)}</td>
                   <td>
                     <NumberField
                       value={p.value}
@@ -233,7 +234,10 @@ function AddParameter({ model, index }: AddParameterProps) {
     <SelectField
       label="Add"
       value=""
-      options={[['', 'Choose a parameter…'], ...free.map((p): [string, string] => [p.id, p.name])]}
+      options={[
+        ['', 'Choose a parameter…'],
+        ...free.map((p): [string, string] => [p.id, sliderLabel(p).name]),
+      ]}
       onChange={(id) => {
         const def = model.parameters.find((p) => p.id === id);
         if (!def) return;

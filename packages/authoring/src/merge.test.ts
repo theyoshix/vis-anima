@@ -188,6 +188,10 @@ describe('mergeModels', () => {
     expect(model.parameterSets).toEqual([{ name: 'LipSync', ids: ['ParamHair', 'b.ParamHair'] }]);
     expect(model.glue!.map((g) => g.id)).toEqual(['Seam', 'b.Seam']);
     expect(model.glue![1]!.meshes).toEqual([face.id, hair.id]);
+    // Finished meshes stay finished, under their new ids.
+    const [first] = added.model.meshes;
+    const done = mergeModels(base, { ...added, model: { ...added.model, finished: [first!.id] } });
+    expect(done.model.finished).toEqual([done.idMap.meshes.get(first!.id)]);
     // Every reference in the merged model resolves.
     const paramIds = new Set(model.parameters.map((p) => p.id));
     const partIds = new Set(model.parts.map((p) => p.id));

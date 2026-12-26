@@ -4,7 +4,7 @@
  *
  * @module
  */
-import { partsOf } from '../editing/parts.js';
+import { isFinished, partsOf } from '../editing/parts.js';
 import { currentModel, useStudio } from '../store.js';
 
 /** A full turn, in radians. */
@@ -94,8 +94,8 @@ export function Projector() {
           <path
             key={part.id}
             className={`projector__part${part.ids.length ? '' : ' is-missing'}${
-              part.ids.some((id) => selection.includes(id)) ? ' is-selected' : ''
-            }`}
+              model && isFinished(model, part) ? ' is-finished' : ''
+            }${part.ids.some((id) => selection.includes(id)) ? ' is-selected' : ''}`}
             d={marksPath(412, 446, MARKS, i * share + GAP, (i + 1) * share - GAP)}
           />
         ))}

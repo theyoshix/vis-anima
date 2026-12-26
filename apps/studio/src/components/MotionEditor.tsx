@@ -6,6 +6,7 @@
  */
 import type { CurvePoint, Model, Motion, MotionCurve } from '@vis-anima/core';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { nameOf, sliderLabel } from '../editing/labels.js';
 import { create } from 'zustand';
 import { uniqueName, updateMotion } from '../editing/behaviour-edit.js';
 import {
@@ -202,9 +203,7 @@ export function MotionEditor() {
                 className={i === ui.curve ? 'is-active' : ''}
                 onClick={() => ui.set({ curve: i, point: -1 })}
               >
-                {c.target === 'parameter'
-                  ? (model.parameters.find((p) => p.id === c.id)?.name ?? c.id)
-                  : `Part ${c.id} opacity`}
+                {c.target === 'parameter' ? nameOf(model, c.id) : `Part ${c.id} opacity`}
                 <span className="hint"> · {c.segments.length + 1} points</span>
                 <button
                   className="pick-list__remove"
@@ -336,7 +335,10 @@ function AddCurve({ model, motion, index }: AddCurveProps) {
     <SelectField
       label="Add curve"
       value=""
-      options={[['', 'Choose a parameter…'], ...free.map((p): [string, string] => [p.id, p.name])]}
+      options={[
+        ['', 'Choose a parameter…'],
+        ...free.map((p): [string, string] => [p.id, sliderLabel(p).name]),
+      ]}
       onChange={(id) => {
         const def = model.parameters.find((p) => p.id === id);
         if (!def) return;
