@@ -5,6 +5,7 @@ import {
   type Id,
   type Model,
 } from '@vis-anima/core';
+import { Animator } from '@vis-anima/player';
 import { describe, expect, it } from 'vitest';
 import type { ArtMesh } from '@vis-anima/core';
 import {
@@ -643,7 +644,8 @@ describe('autoRig with arms', () => {
     // Two degrees of swing per unit: the arm moves a couple of degrees at most.
     expect(arm).toBeGreaterThan(0.05);
     expect(arm).toBeLessThan(1.5);
-    expect(hair).toBeGreaterThan(arm);
+    // Against their ranges (10 and 1), the hair moves more.
+    expect(hair).toBeGreaterThan(arm / 10);
   });
 });
 
@@ -1119,6 +1121,34 @@ describe('autoRig with a tail and clothing accessories', () => {
     expect(model.parameters.map((p) => p.id)).toContain('ParamTailWag');
     const tail = model.deformers.find((d) => d.name === 'Tail');
     expect(tail?.parentDeformer).toBe(model.deformers.find((d) => d.name === 'Body')?.id);
+  });
+
+  it.each([
+    ['talking', { type: 'set_state', state: 'talking' }],
+    ['happy, wagging', { type: 'set_expression', name: 'happy' }],
+  ] as const)('swings freely while %s, without sticking at the limit', (_, command) => {
+    let seed = 7;
+    const animator = new Animator(model, {
+      random: () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    });
+    animator.update(0);
+    animator.apply(command);
+    const ids = ['ParamHairFront', 'ParamHairBack', 'ParamBodySway', 'ParamTail'];
+    const furthest = new Map(ids.map((id) => [id, 0]));
+    const stuck = new Map(ids.map((id) => [id, 0]));
+    const frames = 1800;
+    for (let i = 1; i <= frames; i++) {
+      animator.update((i * 1000) / 60);
+      for (const id of ids) {
+        const v = Math.abs(animator.valueOf(id));
+        furthest.set(id, Math.max(furthest.get(id) ?? 0, v));
+        if (v > 0.98) stuck.set(id, (stuck.get(id) ?? 0) + 1);
+      }
+    }
+    for (const id of ids) {
+      expect(furthest.get(id), id).toBeGreaterThan(0.1);
+      expect((stuck.get(id) ?? 0) / frames, id).toBeLessThan(0.05);
+    }
   });
 });
 

@@ -198,7 +198,9 @@ What is built:
   accessories, pushed by the body. The arm pendulums are additive: their
   sway goes on top of the arm's animated pose, so a wave keeps its raised arm. Forearms hang on a longer pendulum than the
   arms and hands on a longer one still, so each trails the one above. Pendulums scale with the art: long hair or a long
-  skirt swings more slowly than short.
+  skirt swings more slowly than short. Hair, accessories and the tail are set
+  so that talking and nodding swing them freely without holding them at their
+  limit; the follow-through sliders make them calmer or wilder.
   Hair drawn as several layers is split into up to three groups from left to
   right (`ParamHairFront`, `ParamHairFront2`, `ParamHairFront3`, and the same
   for side and back hair), each on a slightly longer pendulum, so strands

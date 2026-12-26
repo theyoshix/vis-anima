@@ -3559,8 +3559,16 @@ function addParameterSets(model: Model, used: ReadonlySet<Id>): Model {
 
 /** Weight of the body's lean on an arm, forearm or hand pendulum (hair takes 100). */
 export const LIMB_INPUT_WEIGHT = 30;
-/** Output scale of an arm, forearm or hand pendulum (hair takes 1.2). */
+/** Output scale of an arm, forearm or hand pendulum, whose parameters run to 10 and over. */
 export const LIMB_OUTPUT_SCALE = 0.5;
+/**
+ * Output scale of a hair, accessory or tail pendulum, whose parameters run
+ * from -1 to 1. A talking avatar swings these by up to eight degrees or so:
+ * much more than this and they spend their time stuck at the limit.
+ */
+export const SWAY_OUTPUT_SCALE = 0.12;
+/** Weight of the tail's wag on its pendulum: a playful wag just reaches the limit. */
+export const TAIL_WAG_WEIGHT = 30;
 
 /**
  * Adds a pendulum for each rigged hair layer, pushed by the head and body,
@@ -3636,7 +3644,7 @@ function addPhysics(
         { parameter: 'ParamBodyAngleZ', type: 'angle', weight: bodyWeight, reflect: false },
         // The tail also swings to its own wag parameter.
         ...(output === 'ParamTail'
-          ? [{ parameter: 'ParamTailWag', type: 'x', weight: 100, reflect: false }]
+          ? [{ parameter: 'ParamTailWag', type: 'x', weight: TAIL_WAG_WEIGHT, reflect: false }]
           : []),
       ].filter(
         (i) => used.has(i.parameter) && (withHead || !i.parameter.startsWith('ParamAngle')),
@@ -3646,7 +3654,7 @@ function addPhysics(
           parameter: output,
           particle: 1,
           type: 'angle',
-          scale: limb ? LIMB_OUTPUT_SCALE : 1.2,
+          scale: limb ? LIMB_OUTPUT_SCALE : SWAY_OUTPUT_SCALE,
           weight: 100,
           reflect: leftward,
           // Limbs are posed by gestures too: the sway goes on top of the pose.
