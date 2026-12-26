@@ -5,6 +5,7 @@ import {
   type Id,
   type Model,
 } from '@vis-anima/core';
+import { meshIslands } from '@vis-anima/authoring';
 import { Animator } from '@vis-anima/player';
 import { describe, expect, it } from 'vitest';
 import type { ArtMesh } from '@vis-anima/core';
@@ -1602,6 +1603,41 @@ describe('autoRig with arms painted into the body', () => {
     // The upper half of the range brings the hand up.
     const up = pose(model, { ParamForearmL: 10 });
     expect(box(up, 'hand L').y).toBeLessThan(box(rest, 'hand L').y - 30);
+  });
+
+  it('leaves a flared skirt and stray paint behind when the arm lifts', () => {
+    const flared = structuredClone(source);
+    // The skirt flares past the straight cut, towards the sleeve.
+    const [skirt] = flared.meshes.splice(
+      flared.meshes.findIndex((m) => m.id === 'body'),
+      1,
+    );
+    const p = [...skirt!.keyforms.forms[0]!.positions, -210, 480, -100, 480];
+    flared.meshes.push(polygonMesh('body', p, [...skirt!.indices, 2, 11, 12, 2, 12, 3]));
+    // A fleck of paint by the chest, on the hand's layer.
+    flared.meshes.splice(
+      flared.meshes.findIndex((m) => m.id === 'hand L'),
+      1,
+      polygonMesh(
+        'hand L',
+        [-350, 590, -290, 590, -290, 640, -350, 640, -60, 200, -56, 200, -56, 206],
+        [0, 1, 2, 0, 2, 3, 4, 5, 6],
+      ),
+    );
+    const rig = autoRig(flared, { roles: guessRoles(flared) }).model;
+    const still = pose(rig);
+    const lifted = pose(rig, { ParamArmLA: 10 });
+    // The flare's tip is still the skirt's, and stays.
+    expect(boundsOf(still.positions, ['body']).minX).toBeCloseTo(-210, 3);
+    expect(boundsOf(lifted.positions, ['body']).minX).toBeCloseTo(-210, 3);
+    // The arm's pieces are each in one piece.
+    for (const id of ['body_ArmL', 'body_ForearmL', 'hand L']) {
+      const mesh = rig.meshes.find((m) => m.id === id)!;
+      expect(meshIslands(mesh.indices, mesh.uvs.length / 2), id).toHaveLength(1);
+    }
+    // The fleck stays by the chest; the hand goes up.
+    expect(box(lifted, 'hand L_BodyL').y).toBeCloseTo(box(still, 'hand L_BodyL').y, -2);
+    expect(box(lifted, 'hand L').y).toBeLessThan(box(still, 'hand L').y - 100);
   });
 
   it('leaves arms drawn on their own as they are', () => {

@@ -2546,6 +2546,8 @@ export const SHOULDER_CUT_ANGLE = 150;
  * bends with it: fully up to the first distance, nothing past the second.
  */
 export const SKIN_REACH: readonly [number, number] = [0.35, 0.6];
+/** Where along the arm, from shoulder (0) to wrist (1), a painted sleeve is looked for. */
+const ARM_LINE = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] as const;
 /** How far from the shoulder, in arm lengths, a painted sleeve can hang. */
 export const ARM_REACH = 2.2;
 /** How far from the shoulder, in arm lengths, the cut around a painted arm is glued. */
@@ -2880,14 +2882,29 @@ export function cutPaintedArms(model: Model, roles: ReadonlyMap<Id, RigRole>): P
           angle > cutAngle && angle < SHOULDER_CUT_ANGLE && Math.hypot(rx, ry) < ARM_REACH * length;
         groups[t] = !inArm ? 0 : (rx * dx + ry * dy) / length2 < 0.5 ? 1 : 2;
       }
-      // Only arm pieces that reach down the arm are the sleeve; specks go back.
+      // Only arm pieces that reach down the arm are the sleeve; specks go
+      // back. So does a bulge of the body past the cut (a full skirt beside
+      // the sleeve): it hangs on the body and lies off the arm's line.
+      const onBody = new Set<number>();
+      for (let t = 0; t < triangles; t++)
+        if (groups[t] === 0) for (let k = 0; k < 3; k++) onBody.add(mesh.indices[t * 3 + k]!);
       const armTriangles: number[] = [];
       for (let t = 0; t < triangles; t++) if (groups[t]! > 0) armTriangles.push(t);
       const flat = armTriangles.flatMap((t) => [0, 1, 2].map((k) => mesh.indices[t * 3 + k]!));
       for (const island of meshIslands(flat, n)) {
-        if (island.some((i) => along[i]! > 0.6)) continue;
         const set = new Set(island);
-        for (const t of armTriangles) if (set.has(mesh.indices[t * 3]!)) groups[t] = 0;
+        const own = armTriangles.filter((t) => set.has(mesh.indices[t * 3]!));
+        if (island.some((i) => along[i]! > 0.6)) {
+          if (!island.some((i) => onBody.has(i))) continue;
+          const indices = own.flatMap((t) => [0, 1, 2].map((k) => mesh.indices[t * 3 + k]!));
+          if (
+            ARM_LINE.some((f) =>
+              covers(indices, positions, shoulder[0] + dx * f, shoulder[1] + dy * f),
+            )
+          )
+            continue;
+        }
+        for (const t of own) groups[t] = 0;
       }
       // Body fragments left wholly beside the arm (a sleeve's tip past the
       // reach above) would hang in the air: they go with the arm too.
@@ -2982,6 +2999,41 @@ export function cutPaintedArms(model: Model, roles: ReadonlyMap<Id, RigRole>): P
         }
     }
     if (upper.length + fore.length === 0) continue;
+    // Stray paint on the hand's layer, above the elbow, is no part of the
+    // hand: it stays with the upper arm or the body, whichever it lies on.
+    for (const id of hands) {
+      const mesh = meshes.find((m) => m.id === id)!;
+      const p = rest.get(id)!;
+      const groups = new Int32Array(mesh.indices.length / 3);
+      for (const island of meshIslands(mesh.indices, p.length / 2)) {
+        const centre = [0, 1].map(
+          (k) => island.reduce((sum, i) => sum + p[i * 2 + k]!, 0) / island.length,
+        );
+        const rx = centre[0]! - shoulder[0];
+        const ry = centre[1]! - shoulder[1];
+        // The hand itself was measured without such specks, so it lies below.
+        if (centre[1]! >= hb.minY || (rx * dx + ry * dy) / length2 >= 0.5) continue;
+        const angle = Math.atan2(-inward * rx, ry) / RAD;
+        const set = new Set(island);
+        for (let t = 0; t < groups.length; t++)
+          if (set.has(mesh.indices[t * 3]!))
+            groups[t] = angle > cutAngle && angle < SHOULDER_CUT_ANGLE ? 1 : 2;
+      }
+      if (!groups.some((g) => g > 0) || !groups.some((g) => g === 0)) continue;
+      const pieces = [
+        { id, name: mesh.name },
+        { id: fresh(`${id}_Arm${s}`, taken), name: `${mesh.name} specks, arm` },
+        { id: fresh(`${id}_Body${s}`, taken), name: `${mesh.name} specks, body` },
+      ];
+      const cut = cutMesh(mesh, groups, pieces);
+      meshes.splice(meshes.indexOf(mesh), 1, ...cut.meshes);
+      for (const m of cut.meshes.slice(1)) {
+        const onArm = m.id === pieces[1]!.id;
+        out.set(m.id, onArm ? 'arm' : 'body');
+        if (onArm) upper.push(m.id);
+        else torsos.add(m.id);
+      }
+    }
     arms.set(s, { shoulder, elbow, wrist, upper, fore, hands, skin: new Map() });
     cuts.set(s, { cutAngle, length });
   }

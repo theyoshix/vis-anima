@@ -140,6 +140,9 @@ the auto-rig cuts the arm out of the body:
   gap between the sleeve and the body (scanning inwards from the arm, so a
   slit in a skirt is not mistaken for it). Triangles on the line are split,
   so the cut is straight and the picture is unchanged.
+- What bulges past the line without being the sleeve (a full skirt) stays
+  with the body, and stray paint high up on the hand's layer stays with the
+  body or upper arm it lies on.
 - The sleeve becomes two meshes, `… Arm L` and `… Forearm L`, on the usual
   `Arm`, `Forearm` and `Hand` rotations, so the arm swings at the shoulder,
   bends at the elbow and the hand turns at the wrist.
