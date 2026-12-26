@@ -29,6 +29,7 @@
   --pane-gap: clamp(12px, 1.6vw, 24px);
   /* Room under the panels for the mode switch. */
   --foot: 76px;
+  --timeline: clamp(180px, 29vh, 270px);
 }
 
 * {
@@ -206,7 +207,7 @@ h3 {
 }
 
 .studio[data-tab='motions'][data-detail='true'] .studio__space {
-  bottom: calc(var(--foot) + 228px);
+  bottom: calc(var(--foot) + var(--timeline) + 14px);
 }
 
 /* Perform gives the character the whole window, above the line to say, with headroom for raised hands. */
@@ -229,6 +230,8 @@ h3 {
   gap: 4px;
   height: var(--bar);
   padding: 0 var(--pane-gap);
+  /* Zoomed in, the character reaches behind it. */
+  background: rgb(10 36 52 / 90%);
   /* In a narrow window the buttons scroll rather than widen the whole layout. */
   overflow-x: auto;
   scrollbar-width: none;
@@ -280,8 +283,8 @@ h3 {
   right: calc(var(--pane-width) + var(--pane-gap) + 14px);
   bottom: var(--foot);
   z-index: 2;
-  height: 212px;
-  padding: 6px;
+  height: var(--timeline);
+  padding: 8px 8px 4px;
   background: var(--panel);
   box-shadow: inset 0 2px var(--light);
 }
@@ -307,6 +310,12 @@ h3 {
   box-shadow: inset 0 2px var(--danger);
   color: var(--danger);
   white-space: normal;
+}
+
+.studio__status:not(:empty, .is-error) {
+  left: calc(var(--pane-gap) - 6px);
+  padding: 1px 6px;
+  background: rgb(10 36 52 / 90%);
 }
 
 .studio__empty {
@@ -851,90 +860,326 @@ h3 {
   font-size: 14px;
 }
 
-.tabs button.is-active {
-  background: var(--light);
-  color: var(--on-light);
-}
+/* Rows to choose from: the structure, motions, curves, expressions and chains */
 
-.tabs--small {
-  margin-bottom: 8px;
-}
-
-.tabs--small button {
-  flex: none;
-  padding: 1px 9px;
-  font-size: 13px;
-}
-
-/* Outliner */
-
-.outliner__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.outliner__row {
+.row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 6px;
-  cursor: pointer;
-  user-select: none;
+  gap: 8px;
+  width: 100%;
+  min-height: 27px;
+  padding: 3px 8px;
+  background: none;
+  box-shadow: inset 3px 0 transparent;
+  clip-path: none;
+  text-align: left;
 }
 
-.outliner__row:hover {
+.row:hover:not(:disabled),
+.row.is-hovered {
   background: var(--raised);
 }
 
-.outliner__row.is-selected {
-  background: rgb(255 154 85 / 10%);
-}
-
-.outliner__row.is-primary {
+.row[aria-pressed='true'],
+.row[aria-pressed='true']:hover:not(:disabled) {
   background: var(--spark-soft);
+  box-shadow: inset 3px 0 var(--spark);
+  color: var(--text);
 }
 
-.outliner__row.is-hidden .outliner__name {
-  opacity: 0.5;
-}
-
-.outliner__name {
+.row__name {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.outliner__keyed {
-  color: var(--warn);
+.row__note {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pick-list,
+.outliner__list,
+.curves,
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A long list scrolls by itself, so that what is chosen stays in reach below it. */
+.pick-list {
+  max-height: 226px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* A bare cross that removes the thing beside it. */
+.cross {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.cross:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+/* Structure */
+
+.outliner__modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  color: var(--muted);
   font-size: 13px;
 }
 
-.badge {
-  display: inline-grid;
-  place-items: center;
+.outliner__modes button {
+  padding: 1px 9px;
+}
+
+/* The selected object that is being worked on, among several. */
+.outliner__row[aria-pressed='true']:not(.is-primary) {
+  background: rgb(255 154 85 / 8%);
+  box-shadow: inset 3px 0 rgb(255 154 85 / 45%);
+}
+
+.outliner__list .row {
+  padding-left: calc(8px + var(--depth) * 13px);
+  /* A line down for each level, to show what holds what. */
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 12px,
+    rgb(164 236 255 / 16%) 12px 13px
+  );
+  background-position: 15px 0;
+  background-repeat: no-repeat;
+  background-size: calc(var(--depth) * 13px) 100%;
+}
+
+.outliner__row.is-hidden .row__name {
+  opacity: 0.5;
+}
+
+.outliner__keyed {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--light);
+  transform: rotate(45deg);
+}
+
+.kind {
+  flex: none;
   width: 16px;
   height: 16px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--on-light);
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.3;
 }
 
-.badge--mesh {
+.kind--mesh {
+  stroke: var(--light);
+}
+
+.kind--warp {
+  stroke: var(--ok);
+}
+
+.kind--rotation {
+  stroke: var(--danger);
+}
+
+/* The object being worked on */
+
+.object__kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.between {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  padding: 7px 10px;
+  background: rgb(255 220 125 / 9%);
+  box-shadow: inset 3px 0 var(--warn);
+  font-size: 13px;
+}
+
+.between p {
+  flex: 1;
+  margin: 0;
+}
+
+.between button {
+  flex: none;
+}
+
+.tips {
+  margin: 8px 0 0;
+  padding-left: 16px;
+}
+
+.tips li {
+  margin-bottom: 4px;
+}
+
+/* Sections that fold away */
+
+.fold {
+  border-top: 1px solid rgb(164 236 255 / 18%);
+}
+
+.fold h3 {
+  margin: 0;
+}
+
+.fold h3 button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 2px;
+  background: none;
+  clip-path: none;
+  text-align: left;
+}
+
+.fold h3 button:hover:not(:disabled) {
+  background: var(--raised);
+}
+
+.fold h3 button:disabled {
+  opacity: 1;
+}
+
+.fold h3 button::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 2px;
+  border: solid var(--light);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.fold h3 button[aria-expanded='true']::before {
+  transform: rotate(45deg);
+}
+
+.fold__note {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold__content {
+  padding: 2px 2px 12px;
+}
+
+.fold__content > .hint:first-child {
+  margin-top: 0;
+}
+
+/* Several alike things with fields each */
+
+.entry {
+  margin-bottom: 6px;
+  padding: 5px 6px 8px 10px;
+  background: rgb(164 236 255 / 6%);
+}
+
+.entry__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 27px;
+}
+
+.entry__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry__name select {
+  width: 100%;
+}
+
+.entry__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  align-items: end;
+  gap: 6px 10px;
+  margin-top: 4px;
+  padding-right: 4px;
+}
+
+.entry__fields .field--inline {
+  min-height: 28px;
+}
+
+/* What a motion moves, each with where its points are */
+
+.curves li {
+  display: flex;
+  align-items: center;
+}
+
+.curve {
+  flex: 1;
+  min-width: 0;
+}
+
+.curve__strip {
+  position: relative;
+  flex: 0 0 38%;
+  height: 1px;
+  margin-right: 4px;
+  background: var(--line);
+}
+
+.curve__strip i {
+  position: absolute;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3px;
   background: var(--light);
+  transform: rotate(45deg) scale(0.85);
 }
 
-.badge--warp {
-  background: var(--ok);
+.curves + .field {
+  margin-top: 8px;
 }
 
-.badge--rotation {
-  background: var(--danger);
-}
-
-.badge--part {
-  background: var(--muted);
+.entries + .field {
+  margin-top: 4px;
 }
 
 /* Parameters */
@@ -1026,18 +1271,29 @@ h3 {
 }
 
 .tick--own {
-  background: var(--warn);
-  border-color: var(--warn);
+  border-color: var(--light);
+  background: var(--light);
 }
 
 .tick--on {
-  box-shadow: 0 0 0 2px var(--light);
+  border-color: var(--spark);
+  background: var(--spark);
 }
 
 .param__detail {
   display: grid;
   gap: 6px;
   padding: 6px 2px 4px;
+}
+
+.param__detail .buttons {
+  gap: 4px;
+  margin: 0;
+}
+
+.param__detail .buttons button {
+  padding: 2px 8px;
+  font-size: 13px;
 }
 
 .param__keys {
@@ -1091,6 +1347,7 @@ h3 {
 .field input,
 .field select {
   width: 100%;
+  height: 29px;
   color: var(--text);
 }
 
@@ -1101,7 +1358,8 @@ h3 {
 }
 
 .field--inline input {
-  width: auto;
+  width: 16px;
+  height: 16px;
 }
 
 .muted {
@@ -1143,11 +1401,6 @@ button.link {
   cursor: pointer;
 }
 
-.outliner__clipped {
-  color: var(--warn);
-  font-size: 13px;
-}
-
 .keylist {
   list-style: none;
   margin: 0 0 6px;
@@ -1162,9 +1415,15 @@ button.link {
   margin-bottom: 4px;
 }
 
-.keylist li > span {
-  min-width: 80px;
+.keylist li > span:first-child {
+  flex: 1 0 90px;
   color: var(--muted);
+}
+
+.keylist__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .chip {
@@ -1172,95 +1431,81 @@ button.link {
   font-size: 13px;
 }
 
-.chip.is-on,
-button.is-on {
+.chip[aria-pressed='true'] {
   background: var(--spark);
   color: #2b1105;
-}
-
-.pick-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.pick-list li {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 6px;
-  cursor: pointer;
-}
-
-.pick-list li:hover {
-  background: var(--raised);
-}
-
-.pick-list li.is-active {
-  background: var(--spark-soft);
-}
-
-.pick-list__remove {
-  margin-left: auto;
-  padding: 0 6px;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.table th {
-  text-align: left;
-  font-weight: 500;
-  color: var(--muted);
-  padding: 2px;
-}
-
-.table td {
-  padding: 2px;
-}
-
-.table input,
-.table select {
-  width: 100%;
-  min-width: 28px;
-  padding: 3px 2px;
-}
-
-.table input[type='checkbox'] {
-  width: auto;
-  min-width: 0;
-}
-
-.warnings {
-  margin-bottom: 10px;
-  color: var(--warn);
-  font-size: 13px;
-}
-
-.log {
-  margin: 0;
-  padding-left: 18px;
-  font-family: ui-monospace, monospace;
-  font-size: 13px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
 }
 
 /* Timeline */
 
 .timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   width: 100%;
   height: 100%;
   overflow: hidden;
   user-select: none;
 }
 
+.timeline__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
+
+.timeline__bar button {
+  flex: none;
+  padding: 2px 10px;
+}
+
+.timeline__play {
+  min-width: 52px;
+}
+
+.timeline__time {
+  flex: none;
+  margin: 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline__area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  touch-action: none;
+}
+
+.timeline__area svg {
+  position: absolute;
+  inset: 0;
+}
+
 .timeline--empty {
   display: grid;
   place-items: center;
+}
+
+.timeline__rest {
+  stroke: var(--line);
+  stroke-dasharray: 3 4;
+}
+
+.timeline__grip {
+  fill: var(--spark);
 }
 
 .timeline__plot {
@@ -1269,7 +1514,7 @@ button.is-on {
 }
 
 .timeline__grid {
-  stroke: var(--line);
+  stroke: rgb(164 236 255 / 14%);
 }
 
 .timeline__label {
@@ -1284,9 +1529,8 @@ button.is-on {
 }
 
 .timeline__curve--other {
-  stroke: var(--muted);
   stroke-width: 1;
-  opacity: 0.5;
+  opacity: 0.35;
 }
 
 .timeline__point {
@@ -1310,6 +1554,26 @@ button.is-on {
 
 .timeline__playhead {
   stroke: var(--spark);
+}
+
+/* The offer to bring back unsaved work */
+
+.recovery {
+  position: absolute;
+  top: calc(var(--bar) + 10px);
+  left: 50%;
+  z-index: 5;
+  width: min(420px, 100vw - 2 * var(--pane-gap));
+  padding: 12px 16px 10px;
+  transform: translateX(-50%);
+  background: var(--panel);
+  box-shadow:
+    inset 0 2px var(--light),
+    0 8px 30px rgb(0 0 0 / 45%);
+}
+
+.recovery p {
+  margin: 0 0 8px;
 }
 
 /* Dialogs */
@@ -1401,16 +1665,6 @@ button.is-on {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
-}
-
-.timeline {
-  position: relative;
-}
-.timeline__play {
-  position: absolute;
-  top: 4px;
-  right: 8px;
-  z-index: 1;
 }
 
 .mirror {

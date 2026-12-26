@@ -120,6 +120,33 @@ export function activeFormIndex(
 }
 
 /**
+ * The nearest key of each parameter a grid is bound to, for going from
+ * between keys to one that can be edited.
+ *
+ * @param grid - The grid.
+ * @param valueOf - Current value of a parameter.
+ * @returns Parameter values.
+ */
+export function nearestKeys(
+  grid: Pick<KeyformGrid<unknown>, 'parameters' | 'keys'>,
+  valueOf: (id: Id) => number,
+): Record<Id, number> {
+  return Object.fromEntries(
+    grid.parameters.map((id, dim) => {
+      const value = valueOf(id);
+      const keys = grid.keys[dim] ?? [];
+      return [
+        id,
+        keys.reduce(
+          (best, k) => (Math.abs(k - value) < Math.abs(best - value) ? k : best),
+          keys[0] ?? value,
+        ),
+      ];
+    }),
+  );
+}
+
+/**
  * Blends the colour tints of several forms. Forms without a tint count as no tint.
  *
  * @param colors - Each form's tint, or undefined.

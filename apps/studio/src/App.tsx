@@ -11,7 +11,12 @@ import { AutoRigDialog } from './components/AutoRigDialog.js';
 import { FollowThroughPanel } from './components/FollowThroughPanel.js';
 import { MergeDialog } from './components/MergeDialog.js';
 import { deleteSelectedVertices } from './components/MeshPanel.js';
-import { MotionEditor, Timeline } from './components/MotionEditor.js';
+import {
+  deleteSelectedPoint,
+  MotionEditor,
+  Timeline,
+  useMotionUi,
+} from './components/MotionEditor.js';
 import { MovesPanel } from './components/MovesPanel.js';
 import { Outliner } from './components/Outliner.js';
 import { Pane } from './components/Pane.js';
@@ -21,6 +26,7 @@ import { ParametersPanel } from './components/ParametersPanel.js';
 import { PhysicsEditor } from './components/PhysicsEditor.js';
 import { PerformView } from './components/PerformView.js';
 import { Projector } from './components/Projector.js';
+import { RecoveryNotice } from './components/RecoveryNotice.js';
 import { Viewport } from './components/Viewport.js';
 import { loadFromFiles, loadFromUrl, openAnima, type LoadedModel } from './load-model.js';
 import { encodeCurrentDocument } from './document.js';
@@ -198,6 +204,7 @@ export function App() {
   const mode = modeOf(tab);
   const detail = useStudio((s) => s.detail);
   const fitted = useStudio((s) => s.viewFitted);
+  const selected = useStudio((s) => s.selection.length > 0);
   const status = useStudio((s) => s.status);
   const statusIsError = useStudio((s) => s.statusIsError);
   const canUndo = useStudio((s) => (s.history?.past.length ?? 0) > 0);
@@ -265,7 +272,16 @@ export function App() {
         s.selectedPoints.length
       ) {
         deleteSelectedVertices();
-      } else return;
+      } else if (
+        (key === 'delete' || key === 'backspace') &&
+        s.tab === 'motions' &&
+        s.detail &&
+        useMotionUi.getState().point >= 0
+      ) {
+        deleteSelectedPoint();
+      } else if (key === 'f' && !mod && s.tab === 'rig') s.zoomToSelection();
+      else if (key === 'home' && !(target instanceof HTMLInputElement)) s.fitView();
+      else return;
       event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
@@ -402,12 +418,22 @@ export function App() {
         <button disabled={!canRedo} onClick={() => s.redo()} title={`Redo ${redoLabel} (Ctrl+Y)`}>
           Redo
         </button>
+        {doc && mode === 'build' && selected && (
+          <button onClick={() => s.zoomToSelection()} title="Zoom in on what is selected (F)">
+            Zoom in
+          </button>
+        )}
         {doc && !fitted && (
-          <button onClick={() => s.fitView()} title="Show the whole character again">
+          <button onClick={() => s.fitView()} title="Show the whole character again (Home)">
             Fit view
           </button>
         )}
-        <span className="studio__doc">{doc && `${doc.name}${dirty ? ' (unsaved)' : ''}`}</span>
+        <span
+          className="studio__doc"
+          title={dirty ? 'A copy of your unsaved work is kept, in case the app closes' : undefined}
+        >
+          {doc && `${doc.name}${dirty ? ' (unsaved)' : ''}`}
+        </span>
       </header>
       {mode !== 'perform' && (
         <Pane key={leftTitle} side="left" label={leftTitle} flat={mode !== 'build' && detail}>
@@ -491,6 +517,7 @@ export function App() {
           </button>
         ))}
       </nav>
+      <RecoveryNotice />
       {merging && <MergeDialog onClose={() => setMerging(false)} />}
       {rigging && <AutoRigDialog onClose={() => setRigging(false)} />}
       <footer className={`studio__status${statusIsError ? ' is-error' : ''}`} role="status">

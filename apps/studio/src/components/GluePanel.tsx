@@ -15,7 +15,7 @@ import {
   updateGlue,
 } from '../editing/glue.js';
 import { studioStore, useStudio } from '../store.js';
-import { NumberField, Section } from './fields.js';
+import { NumberField } from './fields.js';
 
 /** Props for {@link GluePanel}. */
 interface GluePanelProps {
@@ -53,7 +53,7 @@ export function GluePanel({ model, mesh }: GluePanelProps) {
   };
 
   return (
-    <Section title="Glue">
+    <>
       {glues.length === 0 && (
         <p className="hint">
           Not glued. Shift-click a mesh that meets this one, then glue them, so the seam between
@@ -82,7 +82,7 @@ export function GluePanel({ model, mesh }: GluePanelProps) {
           </button>
         </div>
       )}
-    </Section>
+    </>
   );
 }
 

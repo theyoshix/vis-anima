@@ -85,6 +85,8 @@ export interface StudioState {
   view: ViewState;
   /** Whether the view keeps fitting the model between the panels, until the user pans or zooms. */
   viewFitted: boolean;
+  /** Counts requests to zoom in on the selection, which the viewport carries out. */
+  zoomRequest: number;
   /** Objects being pointed at in a list or the viewport, to point out on the canvas. */
   hovered: readonly Id[];
   /**
@@ -132,6 +134,8 @@ export interface StudioActions {
     warnings: string[];
     /** The `.anima` file it came from, when known. */
     path?: string | undefined;
+    /** Whether it has changes that are in no file yet, as when it is a recovery copy. */
+    unsaved?: boolean;
   }): void;
   /**
    * Applies an edit as one undo step. Errors are shown in the status bar.
@@ -204,6 +208,8 @@ export interface StudioActions {
   setView(view: ViewState, fitted?: boolean): void;
   /** Goes back to fitting the model between the panels. */
   fitView(): void;
+  /** Zooms in on the selection, or fits the whole model when nothing is selected. */
+  zoomToSelection(): void;
   /**
    * Points out objects on the canvas.
    *
@@ -332,6 +338,7 @@ export function createStudioStore(): StoreApi<Studio> {
     selectedPoints: [],
     view: DEFAULT_VIEW,
     viewFitted: true,
+    zoomRequest: 0,
     hovered: [],
     detail: false,
     status: '',
@@ -353,7 +360,7 @@ export function createStudioStore(): StoreApi<Studio> {
       set({
         doc: { name, textures, meta, warnings, revision, path: doc.path ?? null },
         history: createHistory(model),
-        savedModel: model,
+        savedModel: doc.unsaved ? null : model,
         values: Object.fromEntries(createDefaultParameterValues(model)),
         activeParameter: model.parameters[0]?.id ?? null,
         selection: [],
@@ -556,6 +563,14 @@ export function createStudioStore(): StoreApi<Studio> {
      */
     fitView() {
       set({ viewFitted: true });
+    },
+
+    /**
+     * See {@link StudioActions.zoomToSelection}.
+     */
+    zoomToSelection() {
+      const { selection, zoomRequest } = get();
+      set(selection.length ? { zoomRequest: zoomRequest + 1 } : { viewFitted: true });
     },
 
     /**

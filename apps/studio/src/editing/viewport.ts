@@ -6,6 +6,7 @@
  */
 import type { CanvasInfo } from '@vis-anima/core';
 import { fitCanvas } from '@vis-anima/renderer';
+import type { Bounds } from './deformers.js';
 
 /** Pan and zoom of the editor viewport. */
 export interface ViewState {
@@ -174,5 +175,52 @@ export function viewInside(
     { ...DEFAULT_VIEW, zoom },
     rect.left + rect.width / 2 - width / 2,
     rect.top + rect.height / 2 - height / 2,
+  );
+}
+
+/** Closest that zooming to something goes, so a tiny part keeps its surroundings. */
+const FOCUS_ZOOM_MAX = 12;
+/** Share of the space that something zoomed to fills. */
+const FOCUS_FILL = 0.84;
+
+/**
+ * The view that shows an area of the canvas as large as fits inside a
+ * rectangle of the viewport.
+ *
+ * @param canvas - Model canvas information.
+ * @param width - Viewport width.
+ * @param height - Viewport height.
+ * @param rect - Where the area should fit.
+ * @param area - The area, in canvas units.
+ * @returns The view, with the area centred in the rectangle.
+ */
+export function viewOf(
+  canvas: CanvasInfo,
+  width: number,
+  height: number,
+  rect: ScreenRect,
+  area: Bounds,
+): ViewState {
+  const full = screenMapping(canvas, width, height, DEFAULT_VIEW).scale;
+  const scale =
+    FOCUS_FILL *
+    Math.min(
+      Math.max(1, rect.width) / Math.max(1e-6, area.maxX - area.minX),
+      Math.max(1, rect.height) / Math.max(1e-6, area.maxY - area.minY),
+    );
+  const zoom = Math.min(FOCUS_ZOOM_MAX, Math.max(ZOOM_LIMITS.min, scale / full));
+  const view = { ...DEFAULT_VIEW, zoom };
+  const [x, y] = toScreen(
+    screenMapping(canvas, width, height, view),
+    (area.minX + area.maxX) / 2,
+    (area.minY + area.maxY) / 2,
+  );
+  return panBy(
+    canvas,
+    width,
+    height,
+    view,
+    rect.left + rect.width / 2 - x,
+    rect.top + rect.height / 2 - y,
   );
 }

@@ -23,11 +23,20 @@ import {
   sampleCurve,
   setMotionDuration,
   setSegmentType,
+  timeTicks,
   type SegmentType,
 } from '../editing/motion-edit.js';
 import type { PointerPosition } from './pointer.js';
 import { currentModel, studioStore, useStudio } from '../store.js';
-import { formatNumber, NumberField, Section, SelectField, TextField } from './fields.js';
+import {
+  Fold,
+  formatNumber,
+  NumberField,
+  PickList,
+  Section,
+  SelectField,
+  TextField,
+} from './fields.js';
 
 /** What is selected in the motion editor. */
 interface MotionUiState {
@@ -68,10 +77,10 @@ export const useMotionUi = create<MotionUiState>()((set) => ({
 
 /** Segment type choices. */
 const SEGMENT_TYPES: readonly (readonly [SegmentType, string])[] = [
-  ['linear', 'Linear'],
-  ['bezier', 'Bezier'],
-  ['stepped', 'Stepped'],
-  ['inverseStepped', 'Inverse stepped'],
+  ['bezier', 'Smoothly'],
+  ['linear', 'In a straight line'],
+  ['stepped', 'Hold, then jump'],
+  ['inverseStepped', 'Jump, then hold'],
 ];
 
 /**
@@ -86,6 +95,32 @@ function editMotion(label: string, index: number, update: (motion: Motion) => Mo
     const motion = m.motions?.[index];
     return motion ? updateMotion(m, index, update(motion)) : m;
   });
+}
+
+/** Deletes the selected point of the selected curve; a curve keeps at least two. */
+export function deleteSelectedPoint(): void {
+  const s = studioStore.getState();
+  const ui = useMotionUi.getState();
+  const motions = currentModel(s)?.motions ?? [];
+  const index = Math.min(ui.motion, motions.length - 1);
+  const curve = motions[index]?.curves[ui.curve];
+  if (!curve || ui.point < 0 || curve.segments.length < 2) return;
+  s.edit('Delete point', (m) =>
+    replaceCurve(m, index, ui.curve, deleteCurvePoint(curve, ui.point)),
+  );
+  ui.set({ point: -1 });
+}
+
+/**
+ * What a curve moves, in plain words.
+ *
+ * @param model - The model.
+ * @param curve - The curve.
+ * @returns Its name.
+ */
+function curveName(model: Model, curve: MotionCurve): string {
+  if (curve.target === 'parameter') return nameOf(model, curve.id);
+  return `${model.parts.find((p) => p.id === curve.id)?.name ?? curve.id} visibility`;
 }
 
 /**
@@ -127,101 +162,66 @@ export function MotionEditor() {
         }
       >
         {motions.length === 0 && <p className="hint">No motions yet.</p>}
-        <ul className="pick-list">
-          {motions.map((x, i) => (
-            <li
-              key={i}
-              className={i === index ? 'is-active' : ''}
-              onClick={() => ui.set({ motion: i, curve: 0, point: -1 })}
-            >
-              {x.name}
-              <span className="hint">
-                {' '}
-                · {x.group} · {formatNumber(x.duration)} s
-              </span>
-            </li>
-          ))}
-        </ul>
+        <PickList
+          label="Motions"
+          items={motions.map((x, i) => ({
+            key: i,
+            name: x.name,
+            note: `${formatNumber(x.duration)} s`,
+          }))}
+          selected={index}
+          onSelect={(i) => ui.set({ motion: i, curve: 0, point: -1, time: 0, playing: false })}
+        />
       </Section>
       {motion && (
-        <Section
-          title={motion.name}
-          actions={
-            <button
-              className="danger"
-              onClick={() => s.edit('Delete motion', (m) => updateMotion(m, index, null))}
-            >
-              Delete
-            </button>
-          }
-        >
-          <div className="grid-fields">
-            <TextField
-              label="Name"
-              value={motion.name}
-              onCommit={(name) => editMotion('Rename motion', index, (x) => ({ ...x, name }))}
-            />
-            <TextField
-              label="Group"
-              value={motion.group}
-              onCommit={(group) => editMotion('Change group', index, (x) => ({ ...x, group }))}
-            />
-            <NumberField
-              label="Length (s)"
-              value={motion.duration}
-              min={0.01}
-              onCommit={(d) => editMotion('Change length', index, (x) => setMotionDuration(x, d))}
-            />
-            <NumberField
-              label="Fade in (s)"
-              value={motion.fadeIn}
-              min={0}
-              onCommit={(fadeIn) => editMotion('Change fade', index, (x) => ({ ...x, fadeIn }))}
-            />
-            <NumberField
-              label="Fade out (s)"
-              value={motion.fadeOut}
-              min={0}
-              onCommit={(fadeOut) => editMotion('Change fade', index, (x) => ({ ...x, fadeOut }))}
-            />
-            <label className="field">
-              <span>Loop</span>
-              <input
-                type="checkbox"
-                checked={motion.loop}
-                onChange={(e) =>
-                  editMotion('Change loop', index, (x) => ({ ...x, loop: e.target.checked }))
-                }
-              />
-            </label>
-          </div>
-          <h3>Curves</h3>
-          <ul className="pick-list">
-            {motion.curves.map((c, i) => (
-              <li
-                key={`${c.target}:${c.id}`}
-                className={i === ui.curve ? 'is-active' : ''}
-                onClick={() => ui.set({ curve: i, point: -1 })}
-              >
-                {c.target === 'parameter' ? nameOf(model, c.id) : `Part ${c.id} opacity`}
-                <span className="hint"> · {c.segments.length + 1} points</span>
-                <button
-                  className="pick-list__remove"
-                  title="Remove curve"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    s.edit('Remove curve', (m) => replaceCurve(m, index, i, null));
-                  }}
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-          <AddCurve model={model} motion={motion} index={index} />
+        <>
+          <Section title="What moves">
+            {motion.curves.length === 0 && (
+              <p className="hint">Nothing yet. Add what this motion should move.</p>
+            )}
+            <ul className="curves">
+              {motion.curves.map((c, i) => (
+                <li key={`${c.target}:${c.id}`}>
+                  <button
+                    className="row curve"
+                    aria-pressed={i === ui.curve}
+                    onClick={() => ui.set({ curve: i, point: -1 })}
+                  >
+                    <span className="row__name">{curveName(model, c)}</span>
+                    <span className="curve__strip" aria-hidden="true">
+                      {curvePoints(c).map((p, k) => (
+                        <i key={k} style={{ left: `${(p.time / motion.duration) * 100}%` }} />
+                      ))}
+                    </span>
+                  </button>
+                  <button
+                    className="cross"
+                    title={`Stop moving ${curveName(model, c)}`}
+                    aria-label={`Stop moving ${curveName(model, c)}`}
+                    onClick={() => {
+                      if (s.edit('Remove curve', (m) => replaceCurve(m, index, i, null)))
+                        ui.set({
+                          curve: Math.max(0, ui.curve - (i <= ui.curve ? 1 : 0)),
+                          point: -1,
+                        });
+                    }}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <AddCurve model={model} motion={motion} index={index} />
+          </Section>
           {curve && ui.point >= 0 && (
-            <>
-              <h3>Point {ui.point + 1}</h3>
+            <Section
+              title={`Point ${ui.point + 1}`}
+              actions={
+                <button disabled={curve.segments.length < 2} onClick={deleteSelectedPoint}>
+                  Delete point
+                </button>
+              }
+            >
               <PointFields
                 curve={curve}
                 motionIndex={index}
@@ -230,7 +230,7 @@ export function MotionEditor() {
               />
               {segment && (
                 <SelectField
-                  label="Segment into point"
+                  label="How it gets here"
                   value={segment.type}
                   options={SEGMENT_TYPES}
                   onChange={(type) =>
@@ -240,26 +240,62 @@ export function MotionEditor() {
                   }
                 />
               )}
-              <div className="buttons">
-                <button
-                  disabled={curve.segments.length < 2}
-                  onClick={() => {
-                    s.edit('Delete point', (m) =>
-                      replaceCurve(m, index, ui.curve, deleteCurvePoint(curve, ui.point)),
-                    );
-                    ui.set({ point: -1 });
-                  }}
-                >
-                  Delete point
-                </button>
-              </div>
-            </>
+            </Section>
           )}
-          <p className="hint">
-            In the timeline: click to move the playhead (the viewport shows that pose), double-click
-            to add a point to the selected curve, drag points and bezier handles.
-          </p>
-        </Section>
+          <Fold title="Motion settings" note={`${motion.group}${motion.loop ? ', loops' : ''}`}>
+            <div className="grid-fields">
+              <TextField
+                label="Name"
+                value={motion.name}
+                onCommit={(name) => editMotion('Rename motion', index, (x) => ({ ...x, name }))}
+              />
+              <TextField
+                label="Group"
+                value={motion.group}
+                onCommit={(group) => editMotion('Change group', index, (x) => ({ ...x, group }))}
+              />
+              <NumberField
+                label="Length (s)"
+                value={motion.duration}
+                min={0.01}
+                onCommit={(d) => editMotion('Change length', index, (x) => setMotionDuration(x, d))}
+              />
+              <NumberField
+                label="Fade in (s)"
+                value={motion.fadeIn}
+                min={0}
+                onCommit={(fadeIn) => editMotion('Change fade', index, (x) => ({ ...x, fadeIn }))}
+              />
+              <NumberField
+                label="Fade out (s)"
+                value={motion.fadeOut}
+                min={0}
+                onCommit={(fadeOut) => editMotion('Change fade', index, (x) => ({ ...x, fadeOut }))}
+              />
+            </div>
+            <label className="field field--inline">
+              <input
+                type="checkbox"
+                checked={motion.loop}
+                onChange={(e) =>
+                  editMotion('Change loop', index, (x) => ({ ...x, loop: e.target.checked }))
+                }
+              />
+              <span>Play over and over</span>
+            </label>
+            <div className="buttons">
+              <button
+                className="danger"
+                onClick={() => {
+                  if (s.edit('Delete motion', (m) => updateMotion(m, index, null)))
+                    ui.set({ curve: 0, point: -1, time: 0, playing: false });
+                }}
+              >
+                Delete motion
+              </button>
+            </div>
+          </Fold>
+        </>
       )}
     </div>
   );
@@ -333,10 +369,10 @@ function AddCurve({ model, motion, index }: AddCurveProps) {
   if (!free.length) return null;
   return (
     <SelectField
-      label="Add curve"
+      label="Also move"
       value=""
       options={[
-        ['', 'Choose a parameter…'],
+        ['', 'Choose a slider…'],
         ...free.map((p): [string, string] => [p.id, sliderLabel(p).name]),
       ]}
       onChange={(id) => {
@@ -360,7 +396,7 @@ function AddCurve({ model, motion, index }: AddCurveProps) {
 }
 
 /** Layout constants of the timeline, in pixels. */
-const PAD = { left: 44, right: 14, top: 12, bottom: 22 };
+const PAD = { left: 40, right: 12, top: 8, bottom: 22 };
 
 /** What a timeline drag is doing. */
 type TimelineDrag =
@@ -392,17 +428,20 @@ export function Timeline() {
   const model = useStudio(currentModel);
   const ui = useMotionUi();
   const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(600);
+  const hasMotion = !!model?.motions?.length;
+  const [{ width, height }, setSize] = useState({ width: 600, height: 160 });
   const drag = useRef<TimelineDrag | null>(null);
-  const height = 200;
 
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    const observer = new ResizeObserver(() =>
+      setSize({ width: el.clientWidth, height: el.clientHeight }),
+    );
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+    // The plot is only there once there is a motion.
+  }, [hasMotion]);
 
   const motions = model?.motions ?? [];
   const motionIndex = Math.min(ui.motion, motions.length - 1);
@@ -413,7 +452,7 @@ export function Timeline() {
     curve?.target === 'parameter' && def ? { min: def.min, max: def.max } : { min: 0, max: 1 };
   const duration = motion?.duration ?? 1;
   const plotW = Math.max(10, width - PAD.left - PAD.right);
-  const plotH = height - PAD.top - PAD.bottom;
+  const plotH = Math.max(10, height - PAD.top - PAD.bottom);
 
   /**
    * Time to x.
@@ -480,8 +519,8 @@ export function Timeline() {
 
   if (!model || !motion)
     return (
-      <div className="timeline timeline--empty" ref={box}>
-        <p className="hint">Add or select a motion to edit its curves here.</p>
+      <div className="timeline timeline--empty">
+        <p>Add a motion to draw how it moves over time.</p>
       </div>
     );
   const s = studioStore.getState();
@@ -538,126 +577,199 @@ export function Timeline() {
   };
 
   const points = curve ? curvePoints(curve) : [];
-  const ticks = Math.max(1, Math.ceil(duration * 4));
+  const rest = curve?.target === 'parameter' ? def?.default : undefined;
+
+  /**
+   * Selects a point and shows the pose there.
+   *
+   * @param index - Point index.
+   */
+  const goTo = (index: number) => {
+    const p = points[index];
+    if (!p) return;
+    ui.set({ point: index, playing: false });
+    scrub(p.time);
+  };
+
+  /**
+   * Adds a point to the selected curve.
+   *
+   * @param p - Where.
+   */
+  const add = (p: CurvePoint) => {
+    if (!curve) return;
+    const out = insertCurvePoint(curve, p.time, p.value);
+    if (s.edit('Add point', (m) => replaceCurve(m, motionIndex, ui.curve, out.curve)))
+      ui.set({ point: out.index });
+  };
+
+  // The points on either side of the selected one, or of the playhead.
+  const before =
+    ui.point >= 0 ? ui.point - 1 : points.findLastIndex((p) => p.time < ui.time - 1e-3);
+  const after = ui.point >= 0 ? ui.point + 1 : points.findIndex((p) => p.time > ui.time + 1e-3);
 
   return (
-    <div
-      className="timeline"
-      ref={box}
-      onPointerMove={move}
-      onPointerUp={up}
-      onDoubleClick={(e) => {
-        // Pointer capture sends the double-click here rather than to the svg.
-        if (!curve) return;
-        const p = at(e);
-        const out = insertCurvePoint(curve, p.time, p.value);
-        if (s.edit('Add point', (m) => replaceCurve(m, motionIndex, ui.curve, out.curve)))
-          ui.set({ point: out.index });
-      }}
-    >
-      <button
-        className="timeline__play"
-        onClick={() => ui.set({ playing: !ui.playing })}
-        onDoubleClick={(e) => e.stopPropagation()}
-        title={motion.loop ? 'Play the motion (loops)' : 'Play the motion'}
-      >
-        {ui.playing ? 'Stop' : 'Play'}
-      </button>
-      <svg width={width} height={height} onPointerDown={(e) => down(e, { kind: 'scrub' })}>
-        <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} className="timeline__plot" />
-        {Array.from({ length: ticks + 1 }, (_, i) => (i / ticks) * duration).map((t) => (
-          <g key={t}>
-            <line
-              x1={x(t)}
-              x2={x(t)}
-              y1={PAD.top}
-              y2={PAD.top + plotH}
-              className="timeline__grid"
-            />
-            <text x={x(t)} y={height - 6} className="timeline__label" textAnchor="middle">
-              {formatNumber(t)}
-            </text>
-          </g>
-        ))}
-        <text x={PAD.left - 6} y={y(range.max) + 4} className="timeline__label" textAnchor="end">
-          {formatNumber(range.max)}
-        </text>
-        <text x={PAD.left - 6} y={y(range.min)} className="timeline__label" textAnchor="end">
-          {formatNumber(range.min)}
-        </text>
-        {motion.curves.map((c, i) =>
-          i === ui.curve ? null : (
-            <polyline
-              key={i}
-              className="timeline__curve timeline__curve--other"
-              points={sampleCurve(c, duration)
-                .map((p) => `${x(p.time)},${y(p.value)}`)
-                .join(' ')}
-            />
-          ),
-        )}
+    <div className="timeline">
+      <div className="timeline__bar">
+        <button
+          className="timeline__play"
+          onClick={() => ui.set({ playing: !ui.playing })}
+          title={motion.loop ? 'Play the motion over and over' : 'Play the motion'}
+        >
+          {ui.playing ? 'Stop' : 'Play'}
+        </button>
+        <output className="timeline__time">
+          {ui.time.toFixed(2)} of {formatNumber(duration)} s
+        </output>
+        <span className="timeline__name">{curve && curveName(model, curve)}</span>
         {curve && (
           <>
-            <polyline
-              className="timeline__curve"
-              points={sampleCurve(curve, duration)
-                .map((p) => `${x(p.time)},${y(p.value)}`)
-                .join(' ')}
-            />
-            {curve.segments.map((seg, i) => {
-              if (seg.type !== 'bezier') return null;
-              const start = points[i] as CurvePoint;
-              return (
-                <g key={`h${i}`} className="timeline__handles">
-                  <line
-                    x1={x(start.time)}
-                    y1={y(start.value)}
-                    x2={x(seg.control1.time)}
-                    y2={y(seg.control1.value)}
-                  />
-                  <line
-                    x1={x(seg.end.time)}
-                    y1={y(seg.end.value)}
-                    x2={x(seg.control2.time)}
-                    y2={y(seg.control2.value)}
-                  />
-                  <rect
-                    x={x(seg.control1.time) - 4}
-                    y={y(seg.control1.value) - 4}
-                    width={8}
-                    height={8}
-                    onPointerDown={(e) => down(e, { kind: 'handle', segment: i, handle: 1 })}
-                  />
-                  <rect
-                    x={x(seg.control2.time) - 4}
-                    y={y(seg.control2.value) - 4}
-                    width={8}
-                    height={8}
-                    onPointerDown={(e) => down(e, { kind: 'handle', segment: i, handle: 2 })}
-                  />
-                </g>
-              );
-            })}
-            {points.map((p, i) => (
-              <circle
-                key={i}
-                cx={x(p.time)}
-                cy={y(p.value)}
-                r={5}
-                className={`timeline__point${i === ui.point ? ' is-selected' : ''}`}
-                onPointerDown={(e) => down(e, { kind: 'point', index: i })}
-              />
-            ))}
+            <button
+              disabled={!points[before]}
+              onClick={() => goTo(before)}
+              title="Previous point"
+              aria-label="Previous point"
+            >
+              ‹
+            </button>
+            <button
+              disabled={!points[after]}
+              onClick={() => goTo(after)}
+              title="Next point"
+              aria-label="Next point"
+            >
+              ›
+            </button>
+            <button
+              title="Add a point where the orange line is; double-click the timeline to add one anywhere"
+              onClick={() => {
+                const value = studioStore.getState().values[curve.id];
+                const drawn = motionValuesAt(motion, ui.time)[curve.id];
+                add({ time: ui.time, value: value ?? drawn ?? rest ?? range.max });
+              }}
+            >
+              + Point
+            </button>
           </>
         )}
-        <line
-          x1={x(ui.time)}
-          x2={x(ui.time)}
-          y1={PAD.top}
-          y2={PAD.top + plotH}
-          className="timeline__playhead"
-        />
-      </svg>
+      </div>
+      <div
+        className="timeline__area"
+        ref={box}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onDoubleClick={(e) => {
+          // Pointer capture sends the double-click here rather than to the svg.
+          add(at(e));
+        }}
+      >
+        <svg width={width} height={height} onPointerDown={(e) => down(e, { kind: 'scrub' })}>
+          <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} className="timeline__plot" />
+          {timeTicks(duration, plotW).map((t) => (
+            <g key={t}>
+              <line
+                x1={x(t)}
+                x2={x(t)}
+                y1={PAD.top}
+                y2={PAD.top + plotH}
+                className="timeline__grid"
+              />
+              <text x={x(t)} y={height - 6} className="timeline__label" textAnchor="middle">
+                {formatNumber(t)}
+              </text>
+            </g>
+          ))}
+          {rest !== undefined && rest > range.min && rest < range.max && (
+            <line
+              x1={PAD.left}
+              x2={PAD.left + plotW}
+              y1={y(rest)}
+              y2={y(rest)}
+              className="timeline__rest"
+            />
+          )}
+          <text x={PAD.left - 6} y={y(range.max) + 4} className="timeline__label" textAnchor="end">
+            {formatNumber(range.max)}
+          </text>
+          <text x={PAD.left - 6} y={y(range.min)} className="timeline__label" textAnchor="end">
+            {formatNumber(range.min)}
+          </text>
+          {motion.curves.map((c, i) =>
+            i === ui.curve ? null : (
+              <polyline
+                key={i}
+                className="timeline__curve timeline__curve--other"
+                points={sampleCurve(c, duration)
+                  .map((p) => `${x(p.time)},${y(p.value)}`)
+                  .join(' ')}
+              />
+            ),
+          )}
+          {curve && (
+            <>
+              <polyline
+                className="timeline__curve"
+                points={sampleCurve(curve, duration)
+                  .map((p) => `${x(p.time)},${y(p.value)}`)
+                  .join(' ')}
+              />
+              {curve.segments.map((seg, i) => {
+                if (seg.type !== 'bezier') return null;
+                const start = points[i] as CurvePoint;
+                return (
+                  <g key={`h${i}`} className="timeline__handles">
+                    <line
+                      x1={x(start.time)}
+                      y1={y(start.value)}
+                      x2={x(seg.control1.time)}
+                      y2={y(seg.control1.value)}
+                    />
+                    <line
+                      x1={x(seg.end.time)}
+                      y1={y(seg.end.value)}
+                      x2={x(seg.control2.time)}
+                      y2={y(seg.control2.value)}
+                    />
+                    <rect
+                      x={x(seg.control1.time) - 4}
+                      y={y(seg.control1.value) - 4}
+                      width={8}
+                      height={8}
+                      onPointerDown={(e) => down(e, { kind: 'handle', segment: i, handle: 1 })}
+                    />
+                    <rect
+                      x={x(seg.control2.time) - 4}
+                      y={y(seg.control2.value) - 4}
+                      width={8}
+                      height={8}
+                      onPointerDown={(e) => down(e, { kind: 'handle', segment: i, handle: 2 })}
+                    />
+                  </g>
+                );
+              })}
+              {points.map((p, i) => (
+                <circle
+                  key={i}
+                  cx={x(p.time)}
+                  cy={y(p.value)}
+                  r={5}
+                  className={`timeline__point${i === ui.point ? ' is-selected' : ''}`}
+                  onPointerDown={(e) => down(e, { kind: 'point', index: i })}
+                />
+              ))}
+            </>
+          )}
+          <line
+            x1={x(ui.time)}
+            x2={x(ui.time)}
+            y1={PAD.top}
+            y2={PAD.top + plotH}
+            className="timeline__playhead"
+          />
+          <path d={`M${x(ui.time) - 5} ${PAD.top - 8}h10l-5 8Z`} className="timeline__grip" />
+        </svg>
+      </div>
     </div>
   );
 }

@@ -422,3 +422,20 @@ export function playheadAt(
   if (loop) return { time: t % duration, done: false };
   return t >= duration ? { time: duration, done: true } : { time: t, done: false };
 }
+
+/** Distances between times on a ruler, in seconds, from fine to coarse. */
+const TICK_STEPS = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60];
+
+/**
+ * Round times to label along a timeline, as many as there is room for.
+ *
+ * @param duration - Length in seconds.
+ * @param width - Width in pixels.
+ * @param room - Least distance between labels, in pixels.
+ * @returns The times, from 0.
+ */
+export function timeTicks(duration: number, width: number, room = 46): number[] {
+  const step = TICK_STEPS.find((s) => (s / duration) * width >= room) ?? Math.max(60, duration);
+  const count = Math.floor(duration / step + 1e-6);
+  return Array.from({ length: count + 1 }, (_, i) => i * step);
+}

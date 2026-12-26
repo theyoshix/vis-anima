@@ -8,7 +8,7 @@
 import type { ArtMesh, Id, Model } from '@vis-anima/core';
 import { addMasks, meshesClippedBy, removeMask, setInvertMask } from '../editing/masks.js';
 import { studioStore, useStudio } from '../store.js';
-import { Section, SelectField } from './fields.js';
+import { SelectField } from './fields.js';
 
 /** Props for {@link ClippingPanel}. */
 interface ClippingPanelProps {
@@ -49,7 +49,7 @@ export function ClippingPanel({ model, mesh }: ClippingPanelProps) {
   };
 
   return (
-    <Section title="Clipping">
+    <>
       {mesh.masks.length > 0 ? (
         <>
           <p className="hint">
@@ -63,7 +63,7 @@ export function ClippingPanel({ model, mesh }: ClippingPanelProps) {
                   {nameOf(id)}
                 </button>
                 <button
-                  className="chip"
+                  className="cross"
                   title={`Stop clipping ${mesh.name} to ${nameOf(id)}`}
                   aria-label={`Remove mask ${nameOf(id)}`}
                   onClick={() => s.edit('Remove mask', (m) => removeMask(m, mesh.id, id))}
@@ -124,6 +124,6 @@ export function ClippingPanel({ model, mesh }: ClippingPanelProps) {
           ))}
         </p>
       )}
-    </Section>
+    </>
   );
 }

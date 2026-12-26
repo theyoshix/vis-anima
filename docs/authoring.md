@@ -271,18 +271,39 @@ Points and keys shows the names in the file, which motions made elsewhere and
 other tools use. A slider you rename keeps your name everywhere.
 
 The wheel zooms, and dragging beside the character (or with the right or
-middle button anywhere) pans; _Fit view_ brings the whole character back.
+middle button anywhere) pans. In Build, _Zoom in_ (or F) fills the space with
+what is selected; _Fit view_ (or Home) brings the whole character back.
+
+**Unsaved work is kept.** Two seconds after an edit the Studio stores a copy
+inside the app, never over your file. If the Studio closes before you save, it
+offers the work back at the next start: _Bring them back_ opens it as an unsaved
+document, and Save then asks where to put it. _Later_ asks again next time.
+Saving, or choosing to discard the changes, removes the copy.
 
 **Points and keys**, under a part's sliders in Build, opens everything
 behind them: meshes, deformers, keys, clipping and glue. While it is shown,
 clicking the character selects single layers, dragging edits their shape,
-and _Structure_ on the left lists every deformer and layer.
+and _Structure_ on the left lists every deformer and layer: by _what moves
+what_, or by _layers_. A hollow diamond marks what has keys. Pointing at a row
+shows it on the character, and a double-click zooms to it.
+
+In Animate, points and keys has three tabs:
+
+- **Motions**: _What moves_ lists a motion's sliders, with a diamond for each
+  point. The timeline draws the chosen one, with the others faint behind it.
+  Click to move the playhead, double-click (or _+ Point_) to add a point, and
+  drag points or the squares that bend a curve. The arrows step from point to
+  point, and Delete removes the selected one.
+- **Expressions**: each slider an expression changes, and whether it adds to
+  the pose, multiplies it or sets it exactly.
+- **Physics**: for each chain, the sliders it is _pulled by_ and what _swings_
+  with it. Its points, limits, and the gravity and wind are folded away below.
 
 ## Refining a rig (Studio)
 
 In Build, open _Points and keys_. Select a mesh or deformer, set the
-parameters onto a key (_Keyform_ says which key you are editing), and change
-its shape:
+parameters onto a key (_Key_ says which one you are editing, and _Nearest
+key_ goes to one from between them), and change its shape:
 
 - **Points**: drag a vertex or lattice point, or drag a box to select several
   (Shift adds). Dragging any selected point moves them all.
@@ -291,7 +312,7 @@ its shape:
   or the knob above it to rotate about the box's centre. Hold Shift to scale
   about the centre instead of the opposite side, and Ctrl to let a corner
   stretch each way separately.
-- **Soft selection**: set a radius under _Viewport_, and moving, rotating or
+- **Soft selection**: set _Neighbours follow_ under _Moving points_, and moving, rotating or
   scaling also pulls the unselected points within that distance, fading
   smoothly to nothing at its edge, so shapes bend instead of creasing.
   Points that will follow are tinted.
@@ -307,7 +328,7 @@ its shape:
 
 ## Editing a mesh (Studio)
 
-Select an art mesh and press _Edit mesh_ in the _Mesh_ section of points and keys to
+Select a mesh and press _Edit the mesh_ under _Mesh points_ in points and keys to
 change its vertices and triangles rather than its shape at a key. The
 picture never moves: edits happen over the art, and every key keeps its
 shape. A vertex that is added or moved takes, in every keyform, the
@@ -323,7 +344,7 @@ Delaunay, keeping the outline), so there is nothing to connect by hand.
   stops at the last position that worked.
 - **Delete**: select vertices and press Delete. An outline vertex is cut
   out, so the outline runs straight between its neighbours.
-- **Re-mesh**: rebuild the whole mesh from its art at a chosen spacing
+- **Rebuild from the art**: rebuild the whole mesh from its art at a chosen spacing
   (smaller is denser), as the PSD import does. Only pixels the mesh already
   covers are used, so neighbouring art in the texture atlas never leaks in.
 

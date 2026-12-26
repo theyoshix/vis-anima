@@ -10,7 +10,7 @@ import { decodeImage } from '@vis-anima/player';
 import { useState } from 'react';
 import { artSizeOf, remesh, removeVertices, suggestedSpacing } from '../editing/mesh-mode.js';
 import { studioStore, useStudio } from '../store.js';
-import { NumberField, Section } from './fields.js';
+import { NumberField } from './fields.js';
 
 /**
  * Decodes a texture into plain pixels.
@@ -87,36 +87,31 @@ export function MeshPanel({ mesh }: MeshPanelProps) {
   };
 
   return (
-    <Section title="Mesh">
-      <p className="hint">
-        {mesh.uvs.length / 2} vertices, {mesh.indices.length / 3} triangles.
-      </p>
+    <>
       <div className="buttons">
         <button
-          className={meshMode ? 'is-on' : undefined}
           aria-pressed={meshMode}
           title="Add, remove and move this mesh's vertices; every key keeps its shape"
           onClick={() => s.setMeshMode(!meshMode)}
         >
-          {meshMode ? 'Done editing mesh' : 'Edit mesh'}
+          {meshMode ? 'Done editing the mesh' : 'Edit the mesh'}
         </button>
         {meshMode && (
           <button disabled={!points} onClick={deleteSelectedVertices}>
-            Delete {points === 1 ? 'vertex' : 'vertices'}
+            Delete {points > 1 ? `${points} points` : 'point'}
           </button>
         )}
       </div>
       {meshMode && (
         <>
           <p className="hint">
-            Click on or near the mesh to add a vertex (outside, the outline grows to reach it). Drag
-            vertices to slide them over the art; the picture stays put and every key keeps its
-            shape. Delete removes the selected vertices; Escape finishes.
+            Click on or near the mesh to add a point. Drag points to slide them over the art: the
+            picture stays put and every key keeps its shape. Escape finishes.
           </p>
           <div className="grid-fields">
             <NumberField
-              label="Spacing (px)"
-              title="Distance between vertices when re-meshing; smaller is denser"
+              label="Point spacing (px)"
+              title="Distance between points when rebuilding the mesh; smaller is denser"
               value={density}
               min={4}
               max={400}
@@ -130,11 +125,11 @@ export function MeshPanel({ mesh }: MeshPanelProps) {
               title="Rebuild the mesh from its art at this spacing"
               onClick={() => void runRemesh()}
             >
-              {busy ? 'Re-meshing…' : 'Re-mesh'}
+              {busy ? 'Rebuilding…' : 'Rebuild from the art'}
             </button>
           </div>
         </>
       )}
-    </Section>
+    </>
   );
 }

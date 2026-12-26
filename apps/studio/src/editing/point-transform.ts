@@ -286,3 +286,31 @@ export interface HandleOptions {
   /** Let corners scale each axis separately. */
   free?: boolean;
 }
+
+/**
+ * How far each point of a mesh is from the nearest point it shares an edge
+ * with.
+ *
+ * @param points - Point positions as x, y pairs.
+ * @param triangles - Point indices, three per triangle.
+ * @returns The distances; infinite for points in no triangle.
+ */
+export function nearestNeighbours(
+  points: ArrayLike<number>,
+  triangles: ArrayLike<number>,
+): Float64Array {
+  const out = new Float64Array(points.length / 2).fill(Infinity);
+  for (let t = 0; t + 2 < triangles.length; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      const a = triangles[t + k] as number;
+      const b = triangles[t + ((k + 1) % 3)] as number;
+      const length = Math.hypot(
+        (points[a * 2] as number) - (points[b * 2] as number),
+        (points[a * 2 + 1] as number) - (points[b * 2 + 1] as number),
+      );
+      out[a] = Math.min(out[a] as number, length);
+      out[b] = Math.min(out[b] as number, length);
+    }
+  }
+  return out;
+}

@@ -34,6 +34,7 @@ import {
   moveVertices,
   addVertex,
 } from '../editing/mesh-mode.js';
+import { focusBounds } from '../editing/focus.js';
 import { findObject, gridOf, type RigObject } from '../editing/objects.js';
 import {
   boxHandlePositions,
@@ -41,6 +42,7 @@ import {
   falloffWeights,
   handleOp,
   hitBoxHandle,
+  nearestNeighbours,
   selectionBounds,
   transformPoints,
   type BoxHandle,
@@ -53,6 +55,7 @@ import {
   toCanvas,
   toScreen,
   viewInside,
+  viewOf,
   zoomAt,
   type ScreenMapping,
 } from '../editing/viewport.js';
@@ -363,6 +366,7 @@ export function Viewport({ frame: space }: ViewportProps) {
   const outlines = useRef<OutlineCanvases | null>(null);
   const size = useRef({ width: 1, height: 1 });
   const frame = useRef(0);
+  const zoomRequest = useRef(studioStore.getState().zoomRequest);
   const revision = useStudio((s) => s.doc?.revision ?? null);
 
   /**
@@ -393,19 +397,32 @@ export function Viewport({ frame: space }: ViewportProps) {
     return screenMapping(model.canvas, size.current.width, size.current.height, state.view);
   };
 
-  /** Fits the model into the space between the panels, unless the user has moved the view. */
+  /**
+   * Fits the model, or the selection when that was asked for, into the space
+   * between the panels. A view the user has chosen is left alone.
+   */
   const fit = () => {
     const state = studioStore.getState();
     const model = currentModel(state);
     const outer = wrap.current?.getBoundingClientRect();
     const inner = space.current?.getBoundingClientRect();
-    if (!model || !outer || !inner || !state.viewFitted) return;
-    const next = viewInside(model.canvas, outer.width, outer.height, {
+    const asked = zoomRequest.current !== state.zoomRequest;
+    zoomRequest.current = state.zoomRequest;
+    if (!model || !outer || !inner) return;
+    const rect = {
       left: inner.left - outer.left,
       top: inner.top - outer.top,
       width: inner.width,
       height: inner.height,
-    });
+    };
+    if (asked) {
+      const pose = getRigPose(state);
+      const area = pose && focusBounds(model, pose, state.selection, state.selectedPoints);
+      if (area) state.setView(viewOf(model.canvas, outer.width, outer.height, rect, area));
+      return;
+    }
+    if (!state.viewFitted) return;
+    const next = viewInside(model.canvas, outer.width, outer.height, rect);
     const { zoom, panX, panY } = state.view;
     if (next.zoom !== zoom || next.panX !== panX || next.panY !== panY) state.setView(next, true);
   };
@@ -539,9 +556,16 @@ export function Viewport({ frame: space }: ViewportProps) {
      *
      * @param pts - Canvas points.
      * @param selected - Indices drawn highlighted.
-     * @param radius - Marker radius in pixels.
+     * @param radius - Largest marker radius in pixels.
+     * @param triangles - Vertex indices of the mesh's triangles, to draw crowded points smaller.
      */
-    const dots = (pts: Float32Array, selected: ReadonlySet<number>, radius: number) => {
+    const dots = (
+      pts: Float32Array,
+      selected: ReadonlySet<number>,
+      radius: number,
+      triangles: ArrayLike<number> = [],
+    ) => {
+      const room = nearestNeighbours(pts, triangles);
       const weights =
         state.softSelection > 0 && selected.size > 0
           ? softWeights(state, model, pts, [...selected])
@@ -556,8 +580,11 @@ export function Viewport({ frame: space }: ViewportProps) {
             : COLORS.point;
         ctx.strokeStyle = COLORS.ground;
         ctx.beginPath();
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        const space = (room[i / 2] ?? Infinity) * m.scale;
+        const crowded = Math.max(1.25, Math.min(radius, space * 0.3));
+        ctx.arc(x, y, selected.has(i / 2) ? radius + 1 : crowded, 0, Math.PI * 2);
         ctx.fill();
+        ctx.lineWidth = crowded < 2 ? 0.75 : 1;
         ctx.stroke();
       }
     };
@@ -669,7 +696,12 @@ export function Viewport({ frame: space }: ViewportProps) {
           editing ? COLORS.spark : primary ? 'rgb(164 236 255 / 80%)' : 'rgb(164 236 255 / 40%)',
         );
         if (primary)
-          dots(pose.meshes.get(id) ?? new Float32Array(), selectedPoints, editing ? 4 : 3);
+          dots(
+            pose.meshes.get(id) ?? new Float32Array(),
+            selectedPoints,
+            editing ? 4 : 3,
+            o.object.indices,
+          );
       } else if (o.kind === 'warp') {
         const pts = pose.lattices.get(id);
         if (!pts) return;

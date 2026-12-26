@@ -5,7 +5,7 @@
  * @module
  */
 import type { Id, Model } from '@vis-anima/core';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import {
   createRotationDeformer,
   createWarpDeformer,
@@ -14,7 +14,8 @@ import {
   reparent,
   resizeWarpLattice,
 } from '../editing/deformers.js';
-import { activeFormIndex, formParameterValues, setForm } from '../editing/grid.js';
+import { gluesOf } from '../editing/glue.js';
+import { activeFormIndex, formParameterValues, nearestKeys, setForm } from '../editing/grid.js';
 import { copyForm, setRotationForm } from '../editing/keyform-edit.js';
 import { findCounterpart, mirrorKey } from '../editing/mirror.js';
 import {
@@ -27,10 +28,11 @@ import {
   type RigObject,
 } from '../editing/objects.js';
 import { currentModel, studioStore, useStudio, valueLookup } from '../store.js';
-import { formatNumber, NumberField, Section, SelectField, TextField } from './fields.js';
+import { Fold, formatNumber, NumberField, SelectField, TextField } from './fields.js';
 import { ClippingPanel } from './ClippingPanel.js';
 import { GluePanel } from './GluePanel.js';
 import { MeshPanel } from './MeshPanel.js';
+import { KIND_NAMES, KindIcon } from './Outliner.js';
 
 /**
  * Describes a form's position in parameter space.
@@ -42,7 +44,7 @@ import { MeshPanel } from './MeshPanel.js';
  */
 function describeForm(model: Model, object: RigObject, index: number): string {
   const values = formParameterValues(gridOf(object), index);
-  if (!values.size) return 'rest shape (no keys)';
+  if (!values.size) return '';
   return [...values]
     .map(
       ([id, v]) => `${model.parameters.find((p) => p.id === id)?.name ?? id} = ${formatNumber(v)}`,
@@ -61,6 +63,7 @@ export function RigInspector() {
   const values = useStudio((s) => s.values);
   const showWireframes = useStudio((st) => st.showWireframes);
   const softSelection = useStudio((st) => st.softSelection);
+  const meshMode = useStudio((st) => st.meshMode);
   const [lattice, setLattice] = useState({ rows: 5, columns: 5 });
   if (!model) return <p className="hint">Open a model to start rigging.</p>;
   const s = studioStore.getState();
@@ -89,79 +92,110 @@ export function RigInspector() {
 
   return (
     <div className="inspector">
-      <Section title="Create">
-        <p className="hint">
-          {movable.length
-            ? `${movable.length} object(s) selected. Shift-click in the viewport or structure to add more.`
-            : 'Select meshes or deformers, then wrap them in a new deformer.'}
-        </p>
-        <div className="grid-fields">
-          <NumberField
-            label="Rows"
-            value={lattice.rows}
-            min={1}
-            max={20}
-            step={1}
-            onCommit={(rows) => setLattice({ ...lattice, rows })}
-          />
-          <NumberField
-            label="Columns"
-            value={lattice.columns}
-            min={1}
-            max={20}
-            step={1}
-            onCommit={(columns) => setLattice({ ...lattice, columns })}
-          />
-        </div>
-        <div className="buttons">
-          <button disabled={!movable.length} onClick={() => create('warp')}>
-            + Warp deformer
-          </button>
-          <button disabled={!movable.length} onClick={() => create('rotation')}>
-            + Rotation deformer
-          </button>
-        </div>
-      </Section>
+      {objects.length > 1 && primary && (
+        <SelectField
+          label={`Working on, of ${objects.length} selected`}
+          value={primary.object.id}
+          options={objects.map((o): [string, string] => [o.object.id, o.object.name])}
+          onChange={(id) => s.select([id, ...selection.filter((x) => x !== id)])}
+        />
+      )}
       {primary ? (
         <ObjectDetails key={primary.object.id} model={model} object={primary} values={values} />
       ) : (
         <p className="hint">
-          Click a mesh in the viewport or a row in the structure. Drag vertices, lattice points or
-          the rotation handle to edit the keyform at the current parameter values.
+          Click the character, or a row in Structure, to work on one piece of it. Drag its points to
+          shape it at the slider values it is posed with.
         </p>
       )}
-      {primary?.kind === 'mesh' && <MeshPanel mesh={primary.object} />}
-      {primary?.kind === 'mesh' && <ClippingPanel model={model} mesh={primary.object} />}
-      {primary?.kind === 'mesh' && <GluePanel model={model} mesh={primary.object} />}
-      <Section title="Viewport">
-        <label className="field field--inline">
-          <input
-            type="checkbox"
-            checked={showWireframes}
-            onChange={(e) => s.setShowWireframes(e.target.checked)}
-          />
-          <span>Show all wireframes</span>
-        </label>
+      {primary?.kind === 'mesh' && (
+        <>
+          <Fold title="Mesh points" note={String(primary.object.uvs.length / 2)} forced={meshMode}>
+            <MeshPanel mesh={primary.object} />
+          </Fold>
+          <Fold
+            title="Clipping"
+            note={primary.object.masks.length ? `by ${primary.object.masks.length}` : 'none'}
+          >
+            <ClippingPanel model={model} mesh={primary.object} />
+          </Fold>
+          <Fold
+            title="Glue"
+            note={
+              gluesOf(model, primary.object.id).length
+                ? `to ${gluesOf(model, primary.object.id).length}`
+                : 'none'
+            }
+          >
+            <GluePanel model={model} mesh={primary.object} />
+          </Fold>
+        </>
+      )}
+      {movable.length > 0 && (
+        <Fold title="Wrap in a deformer">
+          <p className="hint">
+            A warp bends {movable.length === 1 ? 'it' : `all ${movable.length} selected`} with a
+            grid of points; a rotation turns {movable.length === 1 ? 'it' : 'them'} about one.
+            Shift-click to select more.
+          </p>
+          <div className="grid-fields">
+            <NumberField
+              label="Grid rows"
+              value={lattice.rows}
+              min={1}
+              max={20}
+              step={1}
+              onCommit={(rows) => setLattice({ ...lattice, rows })}
+            />
+            <NumberField
+              label="Grid columns"
+              value={lattice.columns}
+              min={1}
+              max={20}
+              step={1}
+              onCommit={(columns) => setLattice({ ...lattice, columns })}
+            />
+          </div>
+          <div className="buttons">
+            <button onClick={() => create('warp')}>+ Warp</button>
+            <button onClick={() => create('rotation')}>+ Rotation</button>
+          </div>
+        </Fold>
+      )}
+      <Fold title="Moving points" note={softSelection > 0 ? `soft, ${softSelection} px` : ''}>
         <label
           className="field"
           title="Nearby points follow the selected ones, fading out over this distance"
         >
-          <span>Soft selection: {softSelection > 0 ? `${softSelection} px` : 'off'}</span>
+          <span>Neighbours follow: {softSelection > 0 ? `within ${softSelection} px` : 'off'}</span>
           <input
             type="range"
             min={0}
             max={300}
             step={5}
             value={softSelection}
+            style={{ '--fill': `${softSelection / 3}%` } as CSSProperties}
             onChange={(e) => s.setSoftSelection(Number(e.target.value))}
           />
         </label>
-        <p className="hint">
-          Wheel zooms, right or middle drag (or Alt-drag) pans. Drag a box to select points; Shift
-          adds. With two or more points selected, drag the box&apos;s corners or sides to scale
-          (Shift: about the centre, Ctrl: corners stretch freely) and the knob above it to rotate.
-        </p>
-      </Section>
+        <label className="field field--inline">
+          <input
+            type="checkbox"
+            checked={showWireframes}
+            onChange={(e) => s.setShowWireframes(e.target.checked)}
+          />
+          <span>Show every mesh&apos;s lines</span>
+        </label>
+        <ul className="hint tips">
+          <li>Drag a box to select points; Shift adds to them.</li>
+          <li>
+            Drag the selection&apos;s corners or sides to scale it: Shift keeps the centre, Ctrl
+            frees the corners. The knob above it turns it.
+          </li>
+          <li>F zooms to the selection, Home shows the whole character.</li>
+          <li>The wheel zooms. Right, middle or Alt-drag pans.</li>
+        </ul>
+      </Fold>
     </div>
   );
 }
@@ -187,15 +221,16 @@ function ObjectDetails({ model, object, values }: ObjectDetailsProps) {
   const pointCount = useStudio((st) => st.selectedPoints.length);
   const id = object.object.id;
   const grid = gridOf(object);
-  const formIndex = activeFormIndex(grid, valueLookup(model, values));
+  const lookup = valueLookup(model, values);
+  const formIndex = activeFormIndex(grid, lookup);
   const form =
     formIndex === null ? undefined : (grid.forms[formIndex] as Record<string, unknown> | undefined);
   const parent = object.kind === 'part' ? null : object.object.parentDeformer;
   const parentOptions: [string, string][] = [
-    ['', '(canvas)'],
+    ['', 'Nothing'],
     ...model.deformers
       .filter((d) => d.id !== id && !isInside(model, d.id, id))
-      .map((d): [string, string] => [d.id, `${d.name} (${d.kind})`]),
+      .map((d): [string, string] => [d.id, d.name]),
   ];
   const restIndex = activeFormIndex(grid, valueLookup(model, {}));
 
@@ -218,26 +253,16 @@ function ObjectDetails({ model, object, values }: ObjectDetailsProps) {
   };
 
   return (
-    <Section
-      title={
-        object.kind === 'mesh'
-          ? 'Art mesh'
-          : object.kind === 'part'
-            ? 'Part'
-            : object.kind === 'warp'
-              ? 'Warp deformer'
-              : 'Rotation deformer'
-      }
-    >
+    <section className="section object">
+      <h2 className="object__kind" title={`Id: ${id}`}>
+        <KindIcon kind={object.kind} />
+        {KIND_NAMES[object.kind]}
+      </h2>
       <div className="grid-fields">
         <TextField label="Name" value={object.object.name} onCommit={rename} />
-        <label className="field">
-          <span>Id</span>
-          <code>{id}</code>
-        </label>
         {object.kind !== 'part' && (
           <SelectField
-            label="Parent"
+            label="Moves with"
             value={parent ?? ''}
             options={parentOptions}
             onChange={(p) => s.edit('Change parent', (m) => reparent(m, id, p || null))}
@@ -245,13 +270,21 @@ function ObjectDetails({ model, object, values }: ObjectDetailsProps) {
         )}
       </div>
 
-      <h3>Keyform</h3>
+      <h3>Key</h3>
       {formIndex === null ? (
-        <p className="warning">Between keys: move the parameters onto a key to edit the shape.</p>
+        <div className="between">
+          <p>Between keys, where its shape is a blend. Go to a key to change it.</p>
+          <button onClick={() => s.setValues(nearestKeys(grid, lookup))}>Nearest key</button>
+        </div>
+      ) : grid.parameters.length ? (
+        <p className="hint">
+          Shaping it at {describeForm(model, object, formIndex)} (key {formIndex + 1} of{' '}
+          {grid.forms.length}).
+        </p>
       ) : (
         <p className="hint">
-          Editing form {formIndex + 1} of {grid.forms.length}:{' '}
-          {describeForm(model, object, formIndex)}
+          No keys, so it has one shape. To make a slider change it, click the slider&apos;s name
+          above and add keys.
         </p>
       )}
       {grid.parameters.length > 0 && (
@@ -259,18 +292,21 @@ function ObjectDetails({ model, object, values }: ObjectDetailsProps) {
           {grid.parameters.map((p, d) => (
             <li key={p}>
               <span>{model.parameters.find((x) => x.id === p)?.name ?? p}</span>
-              {(grid.keys[d] ?? []).map((k) => (
-                <button
-                  key={k}
-                  className={Math.abs((values[p] ?? 0) - k) < 1e-4 ? 'chip is-on' : 'chip'}
-                  onClick={() => {
-                    s.setActiveParameter(p);
-                    s.setValue(p, k);
-                  }}
-                >
-                  {formatNumber(k)}
-                </button>
-              ))}
+              <span className="keylist__keys">
+                {(grid.keys[d] ?? []).map((k) => (
+                  <button
+                    key={k}
+                    className="chip"
+                    aria-pressed={Math.abs(lookup(p) - k) < 1e-4}
+                    onClick={() => {
+                      s.setActiveParameter(p);
+                      s.setValue(p, k);
+                    }}
+                  >
+                    {formatNumber(k)}
+                  </button>
+                ))}
+              </span>
             </li>
           ))}
         </ul>
@@ -336,11 +372,13 @@ function ObjectDetails({ model, object, values }: ObjectDetailsProps) {
             <button
               onClick={() => s.edit('Reset keyform', (m) => copyForm(m, id, restIndex, formIndex))}
             >
-              Reset to default pose shape
+              Same shape as at rest
             </button>
           )}
         {pointCount > 0 && (
-          <button onClick={() => s.setSelectedPoints([])}>Clear point selection</button>
+          <button onClick={() => s.setSelectedPoints([])}>
+            Let go of {pointCount === 1 ? 'the point' : `${pointCount} points`}
+          </button>
         )}
       </div>
       {formIndex !== null && object.kind !== 'part' && grid.parameters.length > 0 && (
@@ -349,7 +387,7 @@ function ObjectDetails({ model, object, values }: ObjectDetailsProps) {
 
       {object.kind === 'warp' && (
         <>
-          <h3>Lattice</h3>
+          <h3>Grid</h3>
           <div className="grid-fields">
             <NumberField
               label="Rows"
@@ -390,7 +428,7 @@ function ObjectDetails({ model, object, values }: ObjectDetailsProps) {
           </button>
         </div>
       )}
-    </Section>
+    </section>
   );
 }
 
