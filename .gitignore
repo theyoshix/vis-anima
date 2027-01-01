@@ -2,13 +2,15 @@
 node_modules/
 dist/
 dist-bundle/
-releases/
+/releases/
 *.tsbuildinfo
 coverage/
 
 # Tauri / Rust
 apps/studio/src-tauri/target/
 apps/studio/src-tauri/gen/
+# Written by scripts/notices.mjs for the installer
+apps/studio/src-tauri/notices.txt
 
 # Reference material (never committed)
 Reference Code (Gitignore)/

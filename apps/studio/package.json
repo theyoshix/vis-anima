@@ -1,16 +1,17 @@
 {
   "name": "@vis-anima/studio",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Vis Anima Studio: the desktop editor for rigging and merging models.",
+  "description": "Vis Anima: the desktop editor for rigging and merging models.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json && vite build",
     "typecheck": "tsc -p tsconfig.json",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "app:build": "tauri build --config src-tauri/tauri.installer.conf.json"
   },
   "dependencies": {
     "@fontsource/saira-semi-condensed": "^5.3.1",

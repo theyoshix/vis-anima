@@ -97,5 +97,5 @@ export async function saveBytes(
  */
 export async function confirmAction(message: string): Promise<boolean> {
   if (!isDesktop()) return confirm(message);
-  return ask(message, { title: 'Vis Anima Studio', kind: 'warning' });
+  return ask(message, { title: 'Vis Anima', kind: 'warning' });
 }

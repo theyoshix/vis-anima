@@ -53,7 +53,7 @@ the player for the viewport, and Zustand for the editing state.
 
 ## Key decisions
 
-- **One language (TypeScript) everywhere** except the thin Rust shell in Studio.
+- **One language (TypeScript) everywhere** except the thin Rust shell in the editor.
 - **Own WebGL2 renderer** instead of a general engine, to keep the player small and embeddable.
 - **Workspace packages are consumed from source in development** through the `vis-anima-source`
   export condition; published builds use `dist/`.

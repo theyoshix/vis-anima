@@ -55,7 +55,7 @@ needs WebGL2 and, for audio lip-sync, Web Audio.
 </script>
 ```
 
-Save `.anima` files from the Studio. Other ways to load:
+Save `.anima` files from the editor. Other ways to load:
 
 - `await avatar.load(url)`: the same as setting `src`, but you can await it.
 - `await avatar.loadAnima(bytes)`: from bytes you already have, such as a bundled asset or a file

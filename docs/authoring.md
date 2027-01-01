@@ -1,6 +1,6 @@
 # Authoring: PSD import, auto-mesh and merging
 
-`@vis-anima/authoring` builds and combines models. The Studio uses it for its
+`@vis-anima/authoring` builds and combines models. The editor uses it for its
 PSD import and merge menus; it works just as well in a worker, in Node or in a
 test, because it only works on plain RGBA buffers and never touches the DOM.
 
@@ -8,7 +8,7 @@ test, because it only works on plain RGBA buffers and never touches the DOM.
 import { importPsd, mergeModels, encodePng } from '@vis-anima/authoring';
 ```
 
-In the Studio: **Import PSD…** opens a layered PSD as a new document, and **Merge…** merges a
+In the editor: **Import PSD…** opens a layered PSD as a new document, and **Merge…** merges a
 `.anima` file into the open one (choose the id prefix, how shared parameters and
 parts are handled, and where it goes on the canvas). Both start a new undo history, because
 textures change too; save first if you may want the old version.
@@ -57,15 +57,15 @@ The import runs in two steps you can also call separately:
 
 - `decodePsd(bytes)` reads the file into a `LayerDocument`: a tree of
   `ImageLayer` and `GroupLayer` objects with RGBA pixels.
-- `layersToModel(doc, options)` turns any such tree into a model. The Studio
+- `layersToModel(doc, options)` turns any such tree into a model. The editor
   can call it with layers it already holds in memory.
 
 `decodePsd` installs pixel hooks into the `ag-psd` decoder so that it produces
 plain buffers instead of canvases (`installPsdPixelHooks`).
 
-## Auto-rig (Studio)
+## Auto-rig
 
-**Auto-rig…** in the Studio builds a complete starting rig from a model's
+**Auto-rig…** in the editor builds a complete starting rig from a model's
 layers, as one undoable step, so a freshly imported PSD can blink, look
 around, talk and show expressions straight away. Refine any key afterwards.
 
@@ -233,7 +233,7 @@ without tears); an expression with a standard name that you have changed,
 including its fade times, is kept as it is. The result is only as expressive as the art is layered: a
 face drawn as one layer can turn, but not blink or talk.
 
-## The Studio's modes
+## The editor's modes
 
 The character stands in the middle, with a panel on each side and three
 modes below:
@@ -256,7 +256,7 @@ modes below:
 - **Perform** shows the character live, the way an app embedding it will. It
   looks at the mouse and says what is typed, with any `[cues]` in it; a line
   without cues gets a gesture that fits its words (a wave for "hello"), which is
-  the Studio's doing and not the player's. **Moods and moves** opens a panel
+  the editor's doing and not the player's. **Moods and moves** opens a panel
   with the same pictures, and, for app makers, moods, still pictures and the
   commands sent.
 
@@ -279,8 +279,8 @@ The wheel zooms, and dragging beside the character (or with the right or
 middle button anywhere) pans. In Build, _Zoom in_ (or F) fills the space with
 what is selected; _Fit view_ (or Home) brings the whole character back.
 
-**Unsaved work is kept.** Two seconds after an edit the Studio stores a copy
-inside the app, never over your file. If the Studio closes before you save, it
+**Unsaved work is kept.** Two seconds after an edit the editor stores a copy
+inside the app, never over your file. If the editor closes before you save, it
 offers the work back at the next start: _Bring them back_ opens it as an unsaved
 document, and Save then asks where to put it. _Later_ asks again next time.
 Saving, or choosing to discard the changes, removes the copy.
@@ -304,7 +304,7 @@ In Animate, points and keys has three tabs:
 - **Physics**: for each chain, the sliders it is _pulled by_ and what _swings_
   with it. Its points, limits, and the gravity and wind are folded away below.
 
-## Refining a rig (Studio)
+## Refining a rig
 
 In Build, open _Points and keys_. Select a mesh or deformer, set the
 parameters onto a key (_Key_ says which one you are editing, and _Nearest
@@ -331,7 +331,7 @@ key_ goes to one from between them), and change its shape:
   of the source points nearest its mirror image. Rotation deformers get the
   opposite angle.
 
-## Editing a mesh (Studio)
+## Editing a mesh
 
 Select a mesh and press _Edit the mesh_ under _Mesh points_ in points and keys to
 change its vertices and triangles rather than its shape at a key. The
@@ -359,7 +359,7 @@ mode. The same operations are in `@vis-anima/authoring` for scripts:
 and the lower-level `resampleMesh`, all working on texture coordinates plus
 the texture's size.
 
-## Clipping masks (Studio)
+## Clipping masks
 
 A masked mesh is drawn only where its masks are drawn: an iris inside the
 white of the eye, a blush or a hair shadow on the skin. The auto-rig sets
@@ -376,7 +376,7 @@ the usual ones; the _Clipping_ section of points and keys sets any others.
 The selected mesh's masks are outlined in yellow in the viewport, and the
 structure marks clipped meshes with ✂ (hover it to see by what).
 
-## Glue (Studio)
+## Glue
 
 Glue holds the seam between two separately drawn meshes closed when they
 move differently: a forearm at the elbow, a neck under the chin. After the

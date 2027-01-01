@@ -1,4 +1,4 @@
-//! Native side of Vis Anima Studio: window setup and commands the web UI can call.
+//! Native side of Vis Anima: window setup and commands the web UI can call.
 
 /// Returns the app version, so the UI can confirm the native side is reachable.
 #[tauri::command]
@@ -16,5 +16,5 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![app_version])
         .run(tauri::generate_context!())
-        .expect("error while running Vis Anima Studio");
+        .expect("error while running Vis Anima");
 }

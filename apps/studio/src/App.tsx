@@ -1,5 +1,5 @@
 /**
- * Root component of Vis Anima Studio: the character on a projector in the
+ * Root component of Vis Anima: the character on a projector in the
  * middle, the menu above, a panel on each side, and the mode switch below.
  *
  * @module
@@ -234,9 +234,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    document.title = doc
-      ? `${dirty ? '• ' : ''}${doc.name} - Vis Anima Studio`
-      : 'Vis Anima Studio';
+    document.title = doc ? `${dirty ? '• ' : ''}${doc.name} - Vis Anima` : 'Vis Anima';
   }, [doc, dirty]);
 
   useEffect(() => {

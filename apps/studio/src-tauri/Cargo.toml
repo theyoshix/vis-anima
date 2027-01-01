@@ -1,13 +1,13 @@
 [package]
-name = "vis-anima-studio"
-version = "0.0.0"
-description = "Vis Anima Studio"
+name = "vis-anima"
+version = "0.1.0"
+description = "Vis Anima"
 edition = "2021"
 license = "MIT"
 publish = false
 
 [lib]
-name = "vis_anima_studio_lib"
+name = "vis_anima_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

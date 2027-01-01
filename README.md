@@ -4,8 +4,8 @@ A 2D puppet rigging editor and an embeddable avatar runtime that a language mode
 Built to give an AI companion a face: rig a character once, then drop it into any app and let the
 LLM change its expression, gaze, gestures and lip-sync.
 
-> Early, but it works: the player already runs inside other apps, and the Studio can take a character
-> from a layered PSD to a finished rig. There are no releases yet, and things may still change. See
+> Early, but it works: the player already runs inside other apps, and the editor can take a character
+> from a layered PSD to a finished rig. Things may still change. See
 > [the roadmap](docs/roadmap.md).
 
 ## What it does
@@ -33,18 +33,24 @@ It is made for characters an AI drives, so face tracking is out of scope.
 | [`@vis-anima/authoring`](packages/authoring) | PSD import, auto-meshing, texture atlases and model merging.                                 |
 | [`@vis-anima/react`](packages/react)         | React component wrapping the player.                                                         |
 | [`@vis-anima/mcp`](packages/mcp)             | MCP server so an assistant outside your app can drive an avatar on a page or stream overlay. |
-| [`apps/studio`](apps/studio)                 | Vis Anima Studio, the desktop editor (Tauri + React).                                        |
+| [`apps/studio`](apps/studio)                 | The Vis Anima app, a desktop editor (Tauri + React).                                         |
 | [`apps/demo`](apps/demo)                     | A minimal page embedding the player, as a reference for other apps.                          |
 
-## Getting started
+## Getting the app
+
+Vis Anima is a Windows app. Its installer is on [the releases page](https://github.com/theyoshix/vis-anima/releases)
+once there is a first release.
+
+## Building it yourself
 
 Requires Node 22+ and, for the desktop editor, Rust with the Tauri prerequisites.
 
 ```powershell
 npm install
 npm run check        # typecheck, lint, test, and regenerate API docs
-npm run studio:web   # Studio in the browser at http://localhost:1420
-npm run studio       # Studio as a desktop app
+npm run studio:web   # Editor in the browser at http://localhost:1420
+npm run studio       # Editor as a desktop app
+npm run studio:build # the installer, in apps/studio/src-tauri/target/release/bundle/nsis/
 npm run demo:web     # embedding demo at http://localhost:1421
 npm run bundle       # single-file player at packages/player/dist-bundle/
 npm run pack:private # private package files for your own apps, in releases/

@@ -26,6 +26,7 @@
     "docs": "typedoc",
     "check": "npm run typecheck && npm run lint && npm run test && npm run docs",
     "studio": "npm run tauri -w @vis-anima/studio -- dev",
+    "studio:build": "npm run app:build -w @vis-anima/studio",
     "studio:web": "npm run dev -w @vis-anima/studio",
     "demo:web": "npm run dev -w @vis-anima/demo"
   },
